@@ -1,0 +1,34 @@
+# Arcade
+
+Arcade is a desktop emulator for seven Z80-based arcade games, built with .NET 10 and SDL 3.
+
+## Getting started
+
+1. Install the .NET 10 SDK and SDL 3.4 or later. On macOS with Homebrew, run `brew install sdl3`. [SDL 3 Homebrew formula](https://formulae.brew.sh/formula/sdl3)
+2. Place your ROM files in the matching game folder under `ROMs/`. The linked game guides list the supported release, filenames, and ZIP name.
+3. From the Arcade project folder, run `dotnet run` to open the cabinet menu.
+
+If Arcade cannot find SDL, set `ARCADE_SDL3` to the full path to the SDL library. Run `dotnet run -- --list` to check which ROM sets are ready.
+
+## Games
+
+- [Pac-Man](ROMs/pacman/README.md)
+- [Galaxian](ROMs/galaxian/README.md)
+- [Frogger](ROMs/frogger/README.md)
+- [Scramble](ROMs/scramble/README.md)
+- [1942](ROMs/1942/README.md)
+- [Donkey Kong](ROMs/dkong/README.md)
+- [Galaga](ROMs/galaga/README.md)
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| Up / Down | Select a game in the menu |
+| Return | Launch the selected game |
+| Arrow keys | Move in game |
+| C | Insert coin |
+| 1 / 2 | Start a one- or two-player game |
+| Z / X | Game action buttons |
+| Esc | Return to the menu or quit from the menu |
+| F5 | Rescan ROMs from the menu |
