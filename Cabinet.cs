@@ -1,0 +1,192 @@
+using System.Diagnostics;
+
+namespace Arcade;
+
+[Flags]
+internal enum Controls
+{
+    None = 0,
+    Up = 1,
+    Down = 2,
+    Left = 4,
+    Right = 8,
+    Fire = 16,
+    Fire2 = 32,
+    Start1 = 64,
+    Start2 = 128,
+    Coin = 256
+}
+
+internal interface IGameBoard
+{
+    uint[] Pixels { get; }
+    ReadOnlySpan<short> Audio { get; }
+    void RunFrame(Controls controls);
+}
+
+internal sealed record GameDefinition(
+    string Id, string Title, string Revision, int Width, int Height, int Rotation,
+    double FrameRate, RomChip[] Chips, Func<IReadOnlyDictionary<string, byte[]>, IGameBoard> Boot);
+
+internal static class Cabinet
+{
+    public static readonly GameDefinition[] Games =
+    [
+        PacMan.PacManBoard.Game, Galaxian.GalaxianBoard.Game, Frogger.FroggerBoard.Game,
+        Scramble.ScrambleBoard.Game, Capcom1942.Board1942.Game, DonkeyKong.DonkeyKongBoard.Game,
+        Galaga.GalagaBoard.Game
+    ];
+
+    public static int Start(string[] args)
+    {
+        string roms = DefaultRomRoot();
+        bool list = false;
+        string? manifest = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--roms" when i + 1 < args.Length: roms = Path.GetFullPath(args[++i]); break;
+                case "--list": list = true; break;
+                case "--manifest" when i + 1 < args.Length: manifest = args[++i]; break;
+                default:
+                    Console.Error.WriteLine("Usage: Arcade [--roms path] [--list | --manifest game-id]");
+                    return 2;
+            }
+        }
+
+        if (manifest is not null)
+        {
+            GameDefinition? game = Array.Find(Games, x => x.Id == manifest);
+            if (game is null)
+            {
+                Console.Error.WriteLine($"Unknown game ID: {manifest}");
+                return 2;
+            }
+            Console.WriteLine($"{game.Title} ({game.Revision}): {Path.Combine(roms, game.Id)}");
+            foreach (var chip in game.Chips)
+                Console.WriteLine($"{chip.Name,-20} {chip.Length,6} bytes  {chip.Sha1}{(chip.Required ? "" : "  optional")}");
+            return 0;
+        }
+
+        if (list)
+        {
+            Console.WriteLine($"ROM root: {roms}");
+            foreach (var game in Games)
+            {
+                var status = RomFiles.Check(roms, game);
+                Console.WriteLine($"{game.Id,-10} {game.Title,-13} {status.Label}");
+                if (!status.Ready)
+                    Console.WriteLine($"           {status.Detail}");
+            }
+            return 0;
+        }
+
+        try
+        {
+            Run(roms);
+            return 0;
+        }
+        catch (DllNotFoundException)
+        {
+            Console.Error.WriteLine("SDL 3 was not found. Install SDL 3.4 or later or set ARCADE_SDL3 to its library path.");
+            return 1;
+        }
+        catch (EntryPointNotFoundException ex)
+        {
+            Console.Error.WriteLine($"SDL 3.4 or later is required. {ex.Message}");
+            return 1;
+        }
+        catch (InvalidOperationException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 1;
+        }
+    }
+
+    internal static void Run(string roms, int frameLimit = 0)
+    {
+        using var sdl = new Sdl();
+        sdl.LoadBanners(Games);
+        var status = Games.Select(game => RomFiles.Check(roms, game)).ToArray();
+        int selected = 0;
+        uint previous = 0;
+        IGameBoard? board = null;
+        string? message = null;
+        var clock = Stopwatch.StartNew();
+        double nextFrame = 0;
+
+        for (int frame = 0; frameLimit == 0 || frame < frameLimit; frame++)
+        {
+            if (!sdl.PumpEvents())
+                return;
+            uint keys = sdl.Keys();
+            uint pressed = keys & ~previous;
+            previous = keys;
+            bool Pressed(int bit) => (pressed & (1u << bit)) != 0;
+
+            if (board is null)
+            {
+                if (Pressed(Sdl.Escape))
+                    return;
+                if (Pressed(Sdl.Up) || Pressed(Sdl.Down))
+                {
+                    selected = (selected + (Pressed(Sdl.Up) ? Games.Length - 1 : 1)) % Games.Length;
+                    message = null;
+                }
+                if (Pressed(Sdl.Refresh))
+                {
+                    status = Games.Select(game => RomFiles.Check(roms, game)).ToArray();
+                    message = null;
+                }
+                if (Pressed(Sdl.Enter))
+                {
+                    GameDefinition game = Games[selected];
+                    try
+                    {
+                        board = game.Boot(RomFiles.Load(roms, game));
+                        sdl.SetGame(game);
+                        nextFrame = clock.Elapsed.TotalSeconds;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        status[selected] = RomFiles.Check(roms, game);
+                        message = status[selected].Detail;
+                    }
+                }
+            }
+            else if (Pressed(Sdl.Escape))
+            {
+                board = null;
+                sdl.ClearAudio();
+                sdl.SetGame(null);
+                nextFrame = clock.Elapsed.TotalSeconds;
+            }
+
+            if (board is null)
+                sdl.DrawMenu(Games, status, selected, message);
+            else
+            {
+                board.RunFrame((Controls)(keys & 0x1ff));
+                sdl.DrawGame(Games[selected], board.Pixels);
+                sdl.PlayAudio(board.Audio);
+            }
+
+            double interval = 1 / (board is null ? 60 : Games[selected].FrameRate);
+            nextFrame += interval;
+            double now = clock.Elapsed.TotalSeconds;
+            if (nextFrame < now - interval * 4)
+                nextFrame = now;
+            if (nextFrame > now)
+                Thread.Sleep(TimeSpan.FromSeconds(nextFrame - now));
+        }
+    }
+
+    private static string DefaultRomRoot()
+    {
+        for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "Arcade.csproj")))
+                return Path.Combine(dir.FullName, "ROMs");
+        return Path.Combine(AppContext.BaseDirectory, "ROMs");
+    }
+}

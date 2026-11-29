@@ -1,0 +1,349 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+
+namespace Arcade;
+
+internal sealed unsafe class Sdl : IDisposable
+{
+    public const int Up = 0, Down = 1, Enter = 9, Escape = 10, Refresh = 11;
+    private const string Library = "SDL3";
+    private const int MenuWidth = 880, MenuHeight = 808;
+    private const uint Argb8888 = 0x16362004;
+    private const uint AlphaBlend = 1;
+    private static readonly int[] Scancodes = [82, 81, 80, 79, 29, 27, 30, 31, 6, 40, 41, 62];
+    private nint window, renderer, texture, audio;
+    private nint[] banners = [];
+
+    static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, FindSdl);
+
+    private static nint FindSdl(string name, Assembly assembly, DllImportSearchPath? searchPath)
+    {
+        if (name != Library)
+            return 0;
+        string? configured = Environment.GetEnvironmentVariable("ARCADE_SDL3");
+        if (!string.IsNullOrWhiteSpace(configured))
+            return NativeLibrary.Load(configured);
+
+        string[] paths = OperatingSystem.IsMacOS()
+            ? ["libSDL3.0.dylib", "/opt/homebrew/lib/libSDL3.0.dylib", "/usr/local/lib/libSDL3.0.dylib",
+                "/Library/Frameworks/SDL3.framework/SDL3"]
+            : OperatingSystem.IsWindows() ? ["SDL3.dll"] : ["libSDL3.so.0", "libSDL3.so"];
+        foreach (var path in paths)
+            if (NativeLibrary.TryLoad(path, assembly, searchPath, out nint handle))
+                return handle;
+        return 0;
+    }
+
+    public Sdl()
+    {
+        if (!SDL_Init(0x20))
+            throw Error("SDL video");
+        if (!SDL_CreateWindowAndRenderer("Arcade", MenuWidth, MenuHeight, 0x20, out window, out renderer))
+        {
+            var error = Error("SDL window");
+            Dispose();
+            throw error;
+        }
+
+        if (SDL_InitSubSystem(0x10))
+        {
+            var spec = new AudioSpec { Format = BitConverter.IsLittleEndian ? 0x8010u : 0x9010u,
+                Channels = 1, Frequency = 48000 };
+            audio = SDL_OpenAudioDeviceStream(0xffffffffu, &spec, 0, 0);
+            if (audio != 0 && !SDL_ResumeAudioStreamDevice(audio))
+            {
+                SDL_DestroyAudioStream(audio);
+                audio = 0;
+            }
+        }
+        if (audio == 0)
+            Console.Error.WriteLine("SDL audio is unavailable. The cabinet will run muted.");
+    }
+
+    public bool PumpEvents()
+    {
+        ulong* data = stackalloc ulong[16];
+        while (SDL_PollEvent(data))
+            if (*(uint*)data == 0x100)
+                return false;
+        return true;
+    }
+
+    public uint Keys()
+    {
+        byte* state = SDL_GetKeyboardState(out int count);
+        uint keys = 0;
+        for (int i = 0; i < Scancodes.Length; i++)
+            if (Scancodes[i] < count && state[Scancodes[i]] != 0)
+                keys |= 1u << i;
+        return keys;
+    }
+
+    public void SetGame(GameDefinition? game)
+    {
+        if (texture != 0)
+        {
+            SDL_DestroyTexture(texture);
+            texture = 0;
+        }
+        if (game is null) return;
+        if (!SDL_SetRenderLogicalPresentation(renderer, 0, 0, 0))
+            throw Error("SDL game layout");
+        texture = SDL_CreateTexture(renderer, Argb8888, 1, game.Width, game.Height);
+        if (texture == 0 || !SDL_SetTextureScaleMode(texture, 0))
+            throw Error("SDL framebuffer");
+    }
+
+    public void DrawGame(GameDefinition game, uint[] pixels)
+    {
+        fixed (uint* data = pixels)
+            if (!SDL_UpdateTexture(texture, 0, data, game.Width * 4))
+                throw Error("SDL upload");
+        if (!SDL_GetRenderOutputSize(renderer, out int width, out int height))
+            throw Error("SDL renderer size");
+        bool sideways = game.Rotation is 90 or 270;
+        int nativeWidth = sideways ? game.Height : game.Width;
+        int nativeHeight = sideways ? game.Width : game.Height;
+        float scale = Math.Min((float)width / nativeWidth, (float)height / nativeHeight);
+        int screenWidth = (int)MathF.Round(scale * nativeWidth);
+        int screenHeight = (int)MathF.Round(scale * nativeHeight);
+        var screen = new Rect((width - screenWidth) / 2, (height - screenHeight) / 2,
+            screenWidth, screenHeight);
+        var rect = game.Rotation switch
+        {
+            90 => new Rect(screen.X + screen.W, screen.Y, screen.H, screen.W),
+            180 => new Rect(screen.X + screen.W, screen.Y + screen.H, screen.W, screen.H),
+            270 => new Rect(screen.X, screen.Y + screen.H, screen.H, screen.W),
+            _ => screen
+        };
+        var origin = new Point(0, 0);
+        Colour(0);
+        SDL_RenderClear(renderer);
+        if (!SDL_RenderTextureRotated(renderer, texture, 0, &rect, game.Rotation, &origin, 0))
+            throw Error("SDL draw");
+        if (scale >= 2)
+            DrawScanlines(screen, game.Height, sideways);
+        SDL_RenderPresent(renderer);
+    }
+
+    private void DrawScanlines(Rect screen, int count, bool sideways)
+    {
+        float spacing = (sideways ? screen.W : screen.H) / count;
+        Rect* lines = stackalloc Rect[count];
+        for (int i = 0; i < count; i++)
+        {
+            float offset = MathF.Round(i * spacing);
+            lines[i] = sideways
+                ? new Rect(screen.X + offset, screen.Y, 1, screen.H)
+                : new Rect(screen.X, screen.Y + offset, screen.W, 1);
+        }
+
+        if (!SDL_GetRenderDrawBlendMode(renderer, out uint previousBlend) ||
+            !SDL_SetRenderDrawBlendMode(renderer, AlphaBlend))
+            throw Error("SDL scanline blending");
+        try
+        {
+            if (!SDL_SetRenderDrawColor(renderer, 0, 0, 0, 90) ||
+                !SDL_RenderFillRects(renderer, lines, count))
+                throw Error("SDL scanlines");
+        }
+        finally
+        {
+            SDL_SetRenderDrawBlendMode(renderer, previousBlend);
+        }
+    }
+
+    public void LoadBanners(GameDefinition[] games)
+    {
+        ClearBanners();
+        banners = new nint[games.Length];
+        for (int i = 0; i < games.Length; i++)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Assets", "Banners", games[i].Id + ".png");
+            if (!File.Exists(path)) continue;
+            nint surface = SDL_LoadPNG(path);
+            if (surface == 0)
+            {
+                Console.Error.WriteLine(Error($"Marquee {games[i].Id}").Message);
+                continue;
+            }
+            nint banner = SDL_CreateTextureFromSurface(renderer, surface);
+            SDL_DestroySurface(surface);
+            banners[i] = banner;
+            if (banner == 0 || !SDL_SetTextureScaleMode(banner, 0))
+                throw Error("SDL marquee texture");
+        }
+    }
+
+    public void DrawMenu(GameDefinition[] games, RomStatus[] status, int selected, string? message)
+    {
+        if (!SDL_SetRenderLogicalPresentation(renderer, MenuWidth, MenuHeight, 2))
+            throw Error("SDL menu layout");
+        Colour(0x0e0d16);
+        SDL_RenderClear(renderer);
+
+        const int width = MenuBanners.Width, height = MenuBanners.Height;
+        const int x = (MenuWidth - width) / 2, right = x + width;
+        Fill(22, 18, 836, 772, 0x161423);
+        Fill(24, 20, 832, 768, 0x0d0c16);
+        Fill(x, 65, width, 2, 0x4d455e);
+        Fill(x, 65, 146, 2, 0xffcf66);
+        Text(x, 29, "ARCADE", 0xffe8b1, 3);
+        Fill(right - 84, 34, 84, 14, 0x201b2b);
+        for (int i = 0; i < 6; i++)
+            Fill(right - 80 + i * 13, 38, 8, 6, i < 3 ? 0xb65f56u : 0x554164u);
+
+        for (int i = 0; i < games.Length; i++)
+        {
+            int y = 88 + i * (height + 8);
+            uint accent = MenuBanners.Accent(games[i].Id);
+            if (i == selected)
+            {
+                Fill(x - 4, y - 3, width + 8, height + 6, 0x5f472f);
+                Fill(x - 2, y - 2, width + 4, height + 4, 0xffdc86);
+                Fill(x - 16, y + 34, 5, 11, 0xffdc86);
+                Fill(x - 11, y + 37, 4, 5, 0xffdc86);
+            }
+            if (i < banners.Length && banners[i] != 0)
+            {
+                var rect = new Rect(x, y, width, height);
+                if (!SDL_RenderTextureRotated(renderer, banners[i], 0, &rect, 0, null, 0))
+                    throw Error("SDL marquee draw");
+            }
+            else
+            {
+                Fill(x, y, width, height, 0x1c1928);
+                Text(x + 28, y + 29, games[i].Title.ToUpperInvariant(), accent, 2.5f);
+            }
+            if (!status[i].Ready)
+            {
+                Fill(x + width - 198, y + 29, 186, 20, 0x1c1928);
+                Text(x + width - 190, y + 35, status[i].Label.ToUpperInvariant(), 0xeab89a);
+            }
+            Fill(x, y, 4, height, i == selected ? 0xffdc86 : accent);
+        }
+        const int controlsWidth = 568, controlsX = (MenuWidth - controlsWidth) / 2;
+        if (!status[selected].Ready)
+        {
+            string detail = message ?? status[selected].Detail;
+            const int maxChars = controlsWidth / 8;
+            Text(controlsX, 694, detail.Length > maxChars ? detail[..(maxChars - 3)] + "..." : detail, 0xeab89a);
+        }
+
+        const int column = controlsWidth / 4;
+        Fill(controlsX, 712, controlsWidth, 1, 0x50455e);
+        Key(controlsX, 724, "UP/DOWN", "SELECT");
+        Key(controlsX + column, 724, "RETURN", "PLAY");
+        Key(controlsX + 2 * column, 724, "ESC", "BACK");
+        Key(controlsX + 3 * column, 724, "F5", "RESCAN ROMS");
+        Key(controlsX, 755, "ARROWS", "MOVE");
+        Key(controlsX + column, 755, "C", "COIN");
+        Key(controlsX + 2 * column, 755, "1 / 2", "START");
+        Key(controlsX + 3 * column, 755, "Z / X", "FIRE");
+        SDL_RenderPresent(renderer);
+    }
+
+    private void Key(float x, float y, string key, string action)
+    {
+        int width = key.Length * 8 + 14;
+        Fill(x, y, width, 19, 0x35283b);
+        Fill(x, y + 18, width, 1, 0x74545f);
+        Text(x + 7, y + 5, key, 0xffe8b1);
+        Text(x + width + 9, y + 5, action, 0xcfc5dd);
+    }
+
+    private void Text(float x, float y, string text, uint rgb, float scale = 1)
+    {
+        Colour(rgb);
+        if (scale != 1) SDL_SetRenderScale(renderer, scale, scale);
+        SDL_RenderDebugText(renderer, x / scale, y / scale, text);
+        if (scale != 1) SDL_SetRenderScale(renderer, 1, 1);
+    }
+
+    private void Fill(float x, float y, float w, float h, uint color)
+    {
+        Colour(color);
+        var rect = new Rect(x, y, w, h);
+        SDL_RenderFillRect(renderer, &rect);
+    }
+
+    private void Colour(uint rgb) =>
+        SDL_SetRenderDrawColor(renderer, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+
+    private void ClearBanners()
+    {
+        foreach (nint banner in banners)
+            if (banner != 0) SDL_DestroyTexture(banner);
+        banners = [];
+    }
+
+    public void PlayAudio(ReadOnlySpan<short> samples)
+    {
+        if (audio == 0 || samples.IsEmpty || SDL_GetAudioStreamQueued(audio) > 16000)
+            return;
+        fixed (short* data = samples)
+            SDL_PutAudioStreamData(audio, data, samples.Length * sizeof(short));
+    }
+
+    public void ClearAudio()
+    {
+        if (audio != 0)
+            SDL_ClearAudioStream(audio);
+    }
+
+    public void Dispose()
+    {
+        ClearBanners();
+        if (audio != 0) SDL_DestroyAudioStream(audio);
+        if (texture != 0) SDL_DestroyTexture(texture);
+        if (renderer != 0) SDL_DestroyRenderer(renderer);
+        if (window != 0) SDL_DestroyWindow(window);
+        SDL_Quit();
+        audio = texture = renderer = window = 0;
+    }
+
+    private static InvalidOperationException Error(string operation) =>
+        new($"{operation}: {Marshal.PtrToStringUTF8(SDL_GetError())}");
+
+    [StructLayout(LayoutKind.Sequential)] private readonly record struct Rect(float X, float Y, float W, float H);
+    [StructLayout(LayoutKind.Sequential)] private readonly record struct Point(float X, float Y);
+    [StructLayout(LayoutKind.Sequential)] private struct AudioSpec { public uint Format; public int Channels, Frequency; }
+
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_Init(uint flags);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_InitSubSystem(uint flags);
+    [DllImport(Library)] private static extern void SDL_Quit();
+    [DllImport(Library)] private static extern nint SDL_GetError();
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_CreateWindowAndRenderer(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string title, int w, int h, ulong flags, out nint window, out nint renderer);
+    [DllImport(Library)] private static extern void SDL_DestroyWindow(nint window);
+    [DllImport(Library)] private static extern void SDL_DestroyRenderer(nint renderer);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_PollEvent(void* data);
+    [DllImport(Library)] private static extern byte* SDL_GetKeyboardState(out int count);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_GetRenderOutputSize(nint renderer, out int width, out int height);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetRenderScale(nint renderer, float x, float y);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetRenderLogicalPresentation(nint renderer, int width, int height, int mode);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetRenderDrawColor(nint renderer, byte r, byte g, byte b, byte a);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_GetRenderDrawBlendMode(nint renderer, out uint blendMode);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetRenderDrawBlendMode(nint renderer, uint blendMode);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_RenderClear(nint renderer);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_RenderPresent(nint renderer);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_RenderFillRect(nint renderer, Rect* rect);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_RenderFillRects(nint renderer, Rect* rects, int count);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_RenderDebugText(nint renderer,
+        float x, float y, [MarshalAs(UnmanagedType.LPUTF8Str)] string text);
+    [DllImport(Library)] private static extern nint SDL_CreateTexture(nint renderer, uint format, int access, int w, int h);
+    [DllImport(Library)] private static extern nint SDL_LoadPNG([MarshalAs(UnmanagedType.LPUTF8Str)] string path);
+    [DllImport(Library)] private static extern void SDL_DestroySurface(nint surface);
+    [DllImport(Library)] private static extern nint SDL_CreateTextureFromSurface(nint renderer, nint surface);
+    [DllImport(Library)] private static extern void SDL_DestroyTexture(nint texture);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetTextureScaleMode(nint texture, int mode);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_UpdateTexture(nint texture, nint rect, void* pixels, int pitch);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_RenderTextureRotated(nint renderer, nint texture,
+        nint source, Rect* destination, double angle, Point* center, int flip);
+    [DllImport(Library)] private static extern nint SDL_OpenAudioDeviceStream(uint device, AudioSpec* spec, nint callback, nint userdata);
+    [DllImport(Library)] private static extern void SDL_DestroyAudioStream(nint stream);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_ResumeAudioStreamDevice(nint stream);
+    [DllImport(Library)] private static extern int SDL_GetAudioStreamQueued(nint stream);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_ClearAudioStream(nint stream);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_PutAudioStreamData(nint stream, void* data, int length);
+}
