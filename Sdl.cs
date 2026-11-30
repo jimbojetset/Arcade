@@ -197,13 +197,11 @@ internal sealed unsafe class Sdl : IDisposable
     {
         if (!SDL_SetRenderLogicalPresentation(renderer, MenuWidth, MenuHeight, 2))
             throw Error("SDL menu layout");
-        Colour(0x0e0d16);
+        Colour(0);
         SDL_RenderClear(renderer);
 
         const int width = MenuBanners.Width, height = MenuBanners.Height;
         const int x = (MenuWidth - width) / 2;
-        Fill(22, 18, 836, 772, 0x161423);
-        Fill(24, 20, 832, 768, 0x0d0c16);
 
         for (int i = 0; i < games.Length; i++)
         {

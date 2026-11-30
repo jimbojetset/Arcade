@@ -38,9 +38,13 @@ internal static class Cabinet
     public static readonly GameDefinition[] Games =
     [
         SpaceInvadersBoard.Game,
-        PacMan.PacManBoard.Game, Galaxian.GalaxianBoard.Game, Frogger.FroggerBoard.Game,
-        Scramble.ScrambleBoard.Game, Capcom1942.Board1942.Game, DonkeyKong.DonkeyKongBoard.Game,
-        Galaga.GalagaBoard.Game
+        Galaxian.GalaxianBoard.Game,
+        PacMan.PacManBoard.Game,
+        Scramble.ScrambleBoard.Game,
+        Frogger.FroggerBoard.Game,
+        DonkeyKong.DonkeyKongBoard.Game,
+        Galaga.GalagaBoard.Game,
+        Capcom1942.Board1942.Game
     ];
 
     public static int Start(string[] args)

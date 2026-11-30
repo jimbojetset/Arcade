@@ -13,13 +13,13 @@ If Arcade cannot find SDL, set `ARCADE_SDL3` to the full path to the SDL library
 ## Games
 
 - [Space Invaders](ROMs/invaders/README.md)
-- [Pac-Man](ROMs/pacman/README.md)
 - [Galaxian](ROMs/galaxian/README.md)
-- [Frogger](ROMs/frogger/README.md)
+- [Pac-Man](ROMs/pacman/README.md)
 - [Scramble](ROMs/scramble/README.md)
-- [1942](ROMs/1942/README.md)
+- [Frogger](ROMs/frogger/README.md)
 - [Donkey Kong](ROMs/dkong/README.md)
 - [Galaga](ROMs/galaga/README.md)
+- [1942](ROMs/1942/README.md)
 
 ## Controls
 
