@@ -177,7 +177,7 @@ internal static class Cabinet
                 sdl.DrawMenu(Games, status, selected, message);
             else
             {
-                Controls input = (Controls)(keys & 0x1ff);
+                Controls input = (Controls)(keys & 0x1ff) | sdl.JoystickControls();
                 if (board is SpaceInvadersBoard)
                     input |= (Controls)keys & (Controls.InvadersEgg1 | Controls.InvadersEgg2 | Controls.InvadersTilt);
                 board.RunFrame(input);

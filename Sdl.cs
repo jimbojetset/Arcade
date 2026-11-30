@@ -10,8 +10,13 @@ internal sealed unsafe class Sdl : IDisposable
     private const int MenuWidth = 880, MenuHeight = 808;
     private const uint Argb8888 = 0x16362004;
     private const uint AlphaBlend = 1;
+    private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
+    private const int StickDeadZone = 10000;
     private static readonly int[] Scancodes = [82, 81, 80, 79, 29, 27, 30, 31, 6, 40, 41, 62, 18, 19, 23];
     private nint window, renderer, texture, backdrop, audio;
+    private nint joystick, gamepad;
+    private int joystickAxes, joystickButtons;
+    private bool joystickHasHat;
     private nint[] banners = [];
 
     static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, FindSdl);
@@ -58,14 +63,24 @@ internal sealed unsafe class Sdl : IDisposable
         }
         if (audio == 0)
             Console.Error.WriteLine("SDL audio is unavailable. The cabinet will run muted.");
+        if (SDL_InitSubSystem(GamepadSubsystem))
+            FindJoystick();
     }
 
     public bool PumpEvents()
     {
         ulong* data = stackalloc ulong[16];
+        bool joysticksChanged = false;
         while (SDL_PollEvent(data))
-            if (*(uint*)data == 0x100)
+        {
+            uint type = *(uint*)data;
+            if (type == 0x100)
                 return false;
+            if (type is JoystickAdded or JoystickRemoved)
+                joysticksChanged = true;
+        }
+        if (joysticksChanged)
+            FindJoystick();
         return true;
     }
 
@@ -77,6 +92,91 @@ internal sealed unsafe class Sdl : IDisposable
             if (Scancodes[i] < count && state[Scancodes[i]] != 0)
                 keys |= 1u << i;
         return keys;
+    }
+
+    public Controls JoystickControls()
+    {
+        if (joystick == 0)
+            return Controls.None;
+
+        if (gamepad != 0)
+        {
+            Controls controls = StickDirections(SDL_GetGamepadAxis(gamepad, 0), SDL_GetGamepadAxis(gamepad, 1));
+            if (SDL_GetGamepadButton(gamepad, GamepadButton.DPadUp)) controls |= Controls.Up;
+            if (SDL_GetGamepadButton(gamepad, GamepadButton.DPadDown)) controls |= Controls.Down;
+            if (SDL_GetGamepadButton(gamepad, GamepadButton.DPadLeft)) controls |= Controls.Left;
+            if (SDL_GetGamepadButton(gamepad, GamepadButton.DPadRight)) controls |= Controls.Right;
+            if (SDL_GetGamepadButton(gamepad, GamepadButton.South)) controls |= Controls.Fire;
+            if (SDL_GetGamepadButton(gamepad, GamepadButton.East)) controls |= Controls.Fire2;
+            return controls;
+        }
+
+        short x = joystickAxes > 0 ? SDL_GetJoystickAxis(joystick, 0) : (short)0;
+        short y = joystickAxes > 1 ? SDL_GetJoystickAxis(joystick, 1) : (short)0;
+        byte hat = joystickHasHat ? SDL_GetJoystickHat(joystick, 0) : (byte)0;
+        Controls input = StickDirections(x, y);
+        if ((hat & 0x01) != 0) input |= Controls.Up;
+        if ((hat & 0x04) != 0) input |= Controls.Down;
+        if ((hat & 0x08) != 0) input |= Controls.Left;
+        if ((hat & 0x02) != 0) input |= Controls.Right;
+        if (joystickButtons > 0 && SDL_GetJoystickButton(joystick, 0)) input |= Controls.Fire;
+        if (joystickButtons > 1 && SDL_GetJoystickButton(joystick, 1)) input |= Controls.Fire2;
+        return input;
+    }
+
+    private static Controls StickDirections(short x, short y)
+    {
+        Controls controls = Controls.None;
+        if (x < -StickDeadZone) controls |= Controls.Left;
+        if (x > StickDeadZone) controls |= Controls.Right;
+        if (y < -StickDeadZone) controls |= Controls.Up;
+        if (y > StickDeadZone) controls |= Controls.Down;
+        return controls;
+    }
+
+    private void FindJoystick()
+    {
+        if (joystick != 0 && SDL_JoystickConnected(joystick))
+            return;
+        CloseJoystick();
+
+        uint* devices = SDL_GetJoysticks(out int count);
+        if (devices == null)
+            return;
+
+        try
+        {
+            for (int i = 0; i < count; i++)
+            {
+                uint id = devices[i];
+                if (SDL_IsGamepad(id))
+                    gamepad = SDL_OpenGamepad(id);
+                if (gamepad != 0)
+                {
+                    joystick = SDL_GetGamepadJoystick(gamepad);
+                    if (joystick != 0) return;
+                    CloseJoystick();
+                }
+
+                joystick = SDL_OpenJoystick(id);
+                if (joystick == 0) continue;
+                joystickAxes = SDL_GetNumJoystickAxes(joystick);
+                joystickHasHat = SDL_GetNumJoystickHats(joystick) > 0;
+                joystickButtons = SDL_GetNumJoystickButtons(joystick);
+                return;
+            }
+        }
+        finally
+        {
+            SDL_free(devices);
+        }
+    }
+
+    private void CloseJoystick()
+    {
+        if (gamepad != 0) SDL_CloseGamepad(gamepad);
+        else if (joystick != 0) SDL_CloseJoystick(joystick);
+        gamepad = joystick = 0;
     }
 
     public void SetGame(GameDefinition? game)
@@ -304,6 +404,7 @@ internal sealed unsafe class Sdl : IDisposable
     public void Dispose()
     {
         ClearBanners();
+        CloseJoystick();
         if (audio != 0) SDL_DestroyAudioStream(audio);
         if (backdrop != 0) SDL_DestroyTexture(backdrop);
         if (texture != 0) SDL_DestroyTexture(texture);
@@ -315,6 +416,8 @@ internal sealed unsafe class Sdl : IDisposable
 
     private static InvalidOperationException Error(string operation) =>
         new($"{operation}: {Marshal.PtrToStringUTF8(SDL_GetError())}");
+
+    private enum GamepadButton { South = 0, East, DPadUp = 11, DPadDown, DPadLeft, DPadRight }
 
     [StructLayout(LayoutKind.Sequential)] private readonly record struct Rect(float X, float Y, float W, float H);
     [StructLayout(LayoutKind.Sequential)] private readonly record struct Point(float X, float Y);
@@ -330,6 +433,23 @@ internal sealed unsafe class Sdl : IDisposable
     [DllImport(Library)] private static extern void SDL_DestroyRenderer(nint renderer);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_PollEvent(void* data);
     [DllImport(Library)] private static extern byte* SDL_GetKeyboardState(out int count);
+    [DllImport(Library)] private static extern uint* SDL_GetJoysticks(out int count);
+    [DllImport(Library)] private static extern void SDL_free(void* memory);
+    [DllImport(Library)] private static extern nint SDL_OpenJoystick(uint id);
+    [DllImport(Library)] private static extern void SDL_CloseJoystick(nint joystick);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_JoystickConnected(nint joystick);
+    [DllImport(Library)] private static extern int SDL_GetNumJoystickAxes(nint joystick);
+    [DllImport(Library)] private static extern int SDL_GetNumJoystickHats(nint joystick);
+    [DllImport(Library)] private static extern int SDL_GetNumJoystickButtons(nint joystick);
+    [DllImport(Library)] private static extern short SDL_GetJoystickAxis(nint joystick, int axis);
+    [DllImport(Library)] private static extern byte SDL_GetJoystickHat(nint joystick, int hat);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_GetJoystickButton(nint joystick, int button);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_IsGamepad(uint id);
+    [DllImport(Library)] private static extern nint SDL_OpenGamepad(uint id);
+    [DllImport(Library)] private static extern void SDL_CloseGamepad(nint gamepad);
+    [DllImport(Library)] private static extern nint SDL_GetGamepadJoystick(nint gamepad);
+    [DllImport(Library)] private static extern short SDL_GetGamepadAxis(nint gamepad, int axis);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_GetGamepadButton(nint gamepad, GamepadButton button);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_GetRenderOutputSize(nint renderer, out int width, out int height);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetRenderScale(nint renderer, float x, float y);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetRenderLogicalPresentation(nint renderer, int width, int height, int mode);

@@ -33,3 +33,5 @@ If Arcade cannot find SDL, set `ARCADE_SDL3` to the full path to the SDL library
 | Z / X | Game action buttons |
 | Esc | Return to the menu or quit from the menu |
 | F5 | Rescan ROMs from the menu |
+
+During gameplay, use a joystick's stick or directional hat to move. Its first two buttons act as `Z` and `X`. On an SDL-mapped gamepad, use the left stick or D-pad to move and the bottom and right face buttons for `Z` and `X` respectively. Use the keyboard for coin, player start, and menu controls.
