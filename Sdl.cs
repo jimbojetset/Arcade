@@ -5,9 +5,10 @@ namespace Arcade;
 
 internal sealed unsafe class Sdl : IDisposable
 {
-    public const int Up = 0, Down = 1, Enter = 9, Escape = 10, Refresh = 11;
+    public const int Up = 0, Down = 1, Enter = 9, Escape = 10, Refresh = 11, Pause = 15, Screenshot = 16;
     private const string Library = "SDL3";
     private const int MenuWidth = 880, MenuHeight = 808;
+    private const int KeyS = 22, LeftCtrl = 224, RightCtrl = 228;
     private const uint Argb8888 = 0x16362004;
     private const uint AlphaBlend = 1;
     private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
@@ -16,7 +17,8 @@ internal sealed unsafe class Sdl : IDisposable
     private nint window, renderer, texture, backdrop, audio;
     private nint joystick, gamepad;
     private int joystickAxes, joystickButtons;
-    private bool joystickHasHat;
+    private bool joystickHasHat, pauseChord;
+    private bool screenshotChord;
     private nint[] banners = [];
 
     static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, FindSdl);
@@ -87,10 +89,20 @@ internal sealed unsafe class Sdl : IDisposable
     public uint Keys()
     {
         byte* state = SDL_GetKeyboardState(out int count);
+        bool KeyDown(int scancode) => scancode < count && state[scancode] != 0;
         uint keys = 0;
         for (int i = 0; i < Scancodes.Length; i++)
-            if (Scancodes[i] < count && state[Scancodes[i]] != 0)
+            if (KeyDown(Scancodes[i]))
                 keys |= 1u << i;
+
+        const uint plainP = (uint)Controls.InvadersEgg2;
+        bool ctrl = KeyDown(LeftCtrl) || KeyDown(RightCtrl);
+        pauseChord = (keys & plainP) != 0 && (pauseChord || ctrl);
+        if (pauseChord)
+            keys = (keys & ~plainP) | (1u << Pause);
+        screenshotChord = KeyDown(KeyS) && (screenshotChord || ctrl);
+        if (screenshotChord)
+            keys |= 1u << Screenshot;
         return keys;
     }
 
@@ -210,7 +222,7 @@ internal sealed unsafe class Sdl : IDisposable
         }
     }
 
-    public void DrawGame(GameDefinition game, uint[] pixels)
+    public void DrawGame(GameDefinition game, uint[] pixels, bool paused = false, bool screenshot = false)
     {
         fixed (uint* data = pixels)
             if (!SDL_UpdateTexture(texture, 0, data, game.Width * 4))
@@ -241,7 +253,45 @@ internal sealed unsafe class Sdl : IDisposable
             throw Error("SDL draw");
         if (scale >= 2)
             DrawScanlines(screen, game.Height, sideways);
+        if (screenshot)
+            SaveScreenshot(game.Id, screen);
+        if (paused)
+        {
+            float x = (width - 112) / 2f, y = (height - 28) / 2f;
+            Fill(x, y, 112, 28, 0);
+            Text(x + 8, y + 6, "PAUSED", 0xffe8b1, 2);
+        }
         SDL_RenderPresent(renderer);
+    }
+
+    private void SaveScreenshot(string gameId, Rect screen)
+    {
+        var bounds = new PixelRect((int)screen.X, (int)screen.Y, (int)screen.W, (int)screen.H);
+        nint surface = SDL_RenderReadPixels(renderer, &bounds);
+        if (surface == 0)
+        {
+            Console.Error.WriteLine(Error("SDL capture screenshot").Message);
+            return;
+        }
+
+        try
+        {
+            string folder = Path.GetFullPath("Screenshots");
+            Directory.CreateDirectory(folder);
+            string file = Path.Combine(folder, $"{gameId}-{DateTime.Now:yyyyMMdd-HHmmss-fffffff}.png");
+            if (SDL_SavePNG(surface, file))
+                Console.WriteLine($"Screenshot saved to {file}");
+            else
+                Console.Error.WriteLine(Error("SDL save screenshot").Message);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Could not save screenshot. {ex.Message}");
+        }
+        finally
+        {
+            SDL_DestroySurface(surface);
+        }
     }
 
     private void DrawScanlines(Rect screen, int count, bool sideways)
@@ -332,7 +382,7 @@ internal sealed unsafe class Sdl : IDisposable
             }
             Fill(x, y, 4, height, i == selected ? 0xffdc86 : accent);
         }
-        const int controlsWidth = 568, controlsX = (MenuWidth - controlsWidth) / 2;
+        const int controlsWidth = 710, controlsX = (MenuWidth - controlsWidth) / 2;
         if (!status[selected].Ready)
         {
             string detail = message ?? status[selected].Detail;
@@ -340,16 +390,18 @@ internal sealed unsafe class Sdl : IDisposable
             Text(controlsX, 710, detail.Length > maxChars ? detail[..(maxChars - 3)] + "..." : detail, 0xeab89a);
         }
 
-        const int column = controlsWidth / 4;
+        const int column = controlsWidth / 5;
         Fill(controlsX, 725, controlsWidth, 1, 0x50455e);
         Key(controlsX, 735, "UP/DOWN", "SELECT");
         Key(controlsX + column, 735, "RETURN", "PLAY");
         Key(controlsX + 2 * column, 735, "ESC", "BACK");
         Key(controlsX + 3 * column, 735, "F5", "RESCAN ROMS");
+        Key(controlsX + 4 * column, 735, "CTRL+S", "SAVE PNG");
         Key(controlsX, 763, "ARROWS", "MOVE");
         Key(controlsX + column, 763, "C", "COIN");
         Key(controlsX + 2 * column, 763, "1 / 2", "START");
         Key(controlsX + 3 * column, 763, "Z / X", "FIRE");
+        Key(controlsX + 4 * column, 763, "CTRL+P", "PAUSE");
         SDL_RenderPresent(renderer);
     }
 
@@ -420,6 +472,7 @@ internal sealed unsafe class Sdl : IDisposable
     private enum GamepadButton { South = 0, East, DPadUp = 11, DPadDown, DPadLeft, DPadRight }
 
     [StructLayout(LayoutKind.Sequential)] private readonly record struct Rect(float X, float Y, float W, float H);
+    [StructLayout(LayoutKind.Sequential)] private readonly record struct PixelRect(int X, int Y, int W, int H);
     [StructLayout(LayoutKind.Sequential)] private readonly record struct Point(float X, float Y);
     [StructLayout(LayoutKind.Sequential)] private struct AudioSpec { public uint Format; public int Channels, Frequency; }
 
@@ -458,12 +511,15 @@ internal sealed unsafe class Sdl : IDisposable
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetRenderDrawBlendMode(nint renderer, uint blendMode);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_RenderClear(nint renderer);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_RenderPresent(nint renderer);
+    [DllImport(Library)] private static extern nint SDL_RenderReadPixels(nint renderer, PixelRect* rect);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_RenderFillRect(nint renderer, Rect* rect);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_RenderFillRects(nint renderer, Rect* rects, int count);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_RenderDebugText(nint renderer,
         float x, float y, [MarshalAs(UnmanagedType.LPUTF8Str)] string text);
     [DllImport(Library)] private static extern nint SDL_CreateTexture(nint renderer, uint format, int access, int w, int h);
     [DllImport(Library)] private static extern nint SDL_LoadPNG([MarshalAs(UnmanagedType.LPUTF8Str)] string path);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SavePNG(nint surface,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string path);
     [DllImport(Library)] private static extern void SDL_DestroySurface(nint surface);
     [DllImport(Library)] private static extern nint SDL_CreateTextureFromSurface(nint renderer, nint surface);
     [DllImport(Library)] private static extern void SDL_DestroyTexture(nint texture);

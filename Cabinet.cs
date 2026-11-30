@@ -122,6 +122,7 @@ internal static class Cabinet
         int selected = 0;
         uint previous = 0;
         IGameBoard? board = null;
+        bool paused = false;
         string? message = null;
         var clock = Stopwatch.StartNew();
         double nextFrame = 0;
@@ -168,8 +169,15 @@ internal static class Cabinet
             else if (Pressed(Sdl.Escape))
             {
                 board = null;
+                paused = false;
                 sdl.ClearAudio();
                 sdl.SetGame(null);
+                nextFrame = clock.Elapsed.TotalSeconds;
+            }
+            else if (Pressed(Sdl.Pause))
+            {
+                paused = !paused;
+                if (paused) sdl.ClearAudio();
                 nextFrame = clock.Elapsed.TotalSeconds;
             }
 
@@ -177,12 +185,16 @@ internal static class Cabinet
                 sdl.DrawMenu(Games, status, selected, message);
             else
             {
-                Controls input = (Controls)(keys & 0x1ff) | sdl.JoystickControls();
-                if (board is SpaceInvadersBoard)
-                    input |= (Controls)keys & (Controls.InvadersEgg1 | Controls.InvadersEgg2 | Controls.InvadersTilt);
-                board.RunFrame(input);
-                sdl.DrawGame(Games[selected], board.Pixels);
-                sdl.PlayAudio(board.Audio);
+                if (!paused)
+                {
+                    Controls input = (Controls)(keys & 0x1ff) | sdl.JoystickControls();
+                    if (board is SpaceInvadersBoard)
+                        input |= (Controls)keys & (Controls.InvadersEgg1 | Controls.InvadersEgg2 | Controls.InvadersTilt);
+                    board.RunFrame(input);
+                }
+                sdl.DrawGame(Games[selected], board.Pixels, paused, screenshot: Pressed(Sdl.Screenshot));
+                if (!paused)
+                    sdl.PlayAudio(board.Audio);
             }
 
             double interval = 1 / (board is null ? 60 : Games[selected].FrameRate);
