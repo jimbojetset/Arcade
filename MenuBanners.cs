@@ -6,6 +6,7 @@ internal static class MenuBanners
 
     public static uint Accent(string id) => id switch
     {
+        "invaders" => 0xf4bc53,
         "pacman" => 0xffcf46,
         "galaxian" => 0x9d8dff,
         "frogger" => 0x8ee04f,

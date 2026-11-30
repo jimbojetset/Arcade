@@ -12,6 +12,7 @@ internal static class ArcadeChecks
             DrawTile(game);
         NmiBoards();
         PacManVector();
+        InvadersPortsAndInterrupts();
         GalaxianSound();
         CapcomBankSwitch();
         DonkeyKongDma();
@@ -19,7 +20,7 @@ internal static class ArcadeChecks
         DonkeyKongSoundPins();
         KonamiSoundLatch("frogger", 0xd000, 2, 0x80, 0x40, 0x4400);
         KonamiSoundLatch("scramble", 0x8200, 1, 0x40, 0x80, 0x8400);
-        Console.WriteLine("17 cabinet checks passed, including a synthetic frame on all seven boards.");
+        Console.WriteLine("19 cabinet checks passed, including a synthetic frame on all eight boards.");
     }
 
     private static Dictionary<string, byte[]> Regions(GameDefinition game) =>
@@ -32,8 +33,13 @@ internal static class ArcadeChecks
     {
         var roms = Regions(game);
         int x = 0;
+        uint expectedPixel = 0xffff0000;
         switch (game.Id)
         {
+            case "invaders":
+                PutTile(0x2400);
+                expectedPixel = 0xc0efefff;
+                break;
             case "pacman":
                 PutTile(0x4040);
                 roms["gfx1"][24] = 0x80;
@@ -74,7 +80,7 @@ internal static class ArcadeChecks
         IGameBoard board = game.Boot(roms);
         board.RunFrame(Controls.Coin | Controls.Start1 | Controls.Fire);
         Check(board.Pixels.Length == game.Width * game.Height, $"{game.Id} framebuffer dimensions");
-        Check(board.Pixels[x] == 0xffff0000, $"{game.Id} Z80-to-video write, got {board.Pixels[x]:X8}");
+        Check(board.Pixels[x] == expectedPixel, $"{game.Id} Z80-to-video write, got {board.Pixels[x]:X8}");
         Check(board.Audio.Length == (int)(48_000 / game.FrameRate), $"{game.Id} audio frame length");
 
         void PutTile(ushort address)
@@ -125,6 +131,35 @@ internal static class ArcadeChecks
         var board = game.Boot(roms);
         board.RunFrame(Controls.None);
         Check(((IZ80Bus)board).ReadMemory(0x4c00) == 0xa5, "Pac-Man interrupt-vector latch");
+    }
+
+    private static void InvadersPortsAndInterrupts()
+    {
+        var game = Game("invaders");
+        var roms = Regions(game);
+        byte[] main = [0x31, 0xf0, 0x23, 0xfb, 0x76, 0xc3, 0x04, 0x01];
+        byte[] midScreen = [0x3e, 0xa5, 0x32, 0x00, 0x20, 0xfb, 0xc9];
+        byte[] vblank = [0x3e, 0x5a, 0x32, 0x01, 0x20, 0xfb, 0xc9];
+        new byte[] { 0xc3, 0x00, 0x01 }.CopyTo(roms["maincpu"], 0);
+        midScreen.CopyTo(roms["maincpu"], 8);
+        vblank.CopyTo(roms["maincpu"], 16);
+        main.CopyTo(roms["maincpu"], 0x100);
+
+        var board = game.Boot(roms);
+        var bus = (IZ80Bus)board;
+        bus.WritePort(0xaa04, 0xaa);
+        bus.WritePort(0x5504, 0x55);
+        bus.WritePort(0x0202, 4);
+        Check(bus.ReadPort(0xf003) == 0x5a, "Space Invaders shift register and port decoding");
+        board.RunFrame(Controls.Left | Controls.Fire | Controls.InvadersTilt);
+        Check(bus.ReadMemory(0x2000) == 0xa5 && bus.ReadMemory(0x2001) == 0x5a,
+            "Space Invaders IM0 vectors reach both handlers");
+        Check(bus.ReadPort(1) == 0x39 && bus.ReadPort(2) == 0x34,
+            "Space Invaders controls reach both players and tilt");
+        board.RunFrame(Controls.Coin | Controls.InvadersEgg1);
+        Check(bus.ReadPort(1) == 0x7a, "Space Invaders coin and first Easter egg input");
+        board.RunFrame(Controls.InvadersEgg2);
+        Check(bus.ReadPort(1) == 0x3d, "Space Invaders second Easter egg input");
     }
 
     private static void CapcomBankSwitch()
@@ -319,6 +354,12 @@ internal static class ArcadeChecks
         sdl.DrawGame(game, board.Pixels);
         sdl.PlayAudio(board.Audio);
         sdl.ClearAudio();
+        game = Game("invaders");
+        board = game.Boot(Regions(game));
+        board.RunFrame(Controls.None);
+        sdl.SetGame(game);
+        sdl.DrawGame(game, board.Pixels);
+        sdl.SetGame(null);
         Console.WriteLine("SDL 3 menu, texture upload and audio smoke check passed.");
     }
 

@@ -12,6 +12,7 @@
     <Compile Remove="Tests/**/*.cs" />
     <InternalsVisibleTo Include="Arcade.Tests" />
     <None Update="Assets/Banners/*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Games/SpaceInvaders/Cabinet.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

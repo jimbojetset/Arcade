@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Arcade.SpaceInvaders;
 
 namespace Arcade;
 
@@ -14,7 +15,10 @@ internal enum Controls
     Fire2 = 32,
     Start1 = 64,
     Start2 = 128,
-    Coin = 256
+    Coin = 256,
+    InvadersEgg1 = 1 << 12,
+    InvadersEgg2 = 1 << 13,
+    InvadersTilt = 1 << 14
 }
 
 internal interface IGameBoard
@@ -26,12 +30,14 @@ internal interface IGameBoard
 
 internal sealed record GameDefinition(
     string Id, string Title, string Revision, int Width, int Height, int Rotation,
-    double FrameRate, RomChip[] Chips, Func<IReadOnlyDictionary<string, byte[]>, IGameBoard> Boot);
+    double FrameRate, RomChip[] Chips, Func<IReadOnlyDictionary<string, byte[]>, IGameBoard> Boot,
+    string? Backdrop = null);
 
 internal static class Cabinet
 {
     public static readonly GameDefinition[] Games =
     [
+        SpaceInvadersBoard.Game,
         PacMan.PacManBoard.Game, Galaxian.GalaxianBoard.Game, Frogger.FroggerBoard.Game,
         Scramble.ScrambleBoard.Game, Capcom1942.Board1942.Game, DonkeyKong.DonkeyKongBoard.Game,
         Galaga.GalagaBoard.Game
@@ -167,7 +173,10 @@ internal static class Cabinet
                 sdl.DrawMenu(Games, status, selected, message);
             else
             {
-                board.RunFrame((Controls)(keys & 0x1ff));
+                Controls input = (Controls)(keys & 0x1ff);
+                if (board is SpaceInvadersBoard)
+                    input |= (Controls)keys & (Controls.InvadersEgg1 | Controls.InvadersEgg2 | Controls.InvadersTilt);
+                board.RunFrame(input);
                 sdl.DrawGame(Games[selected], board.Pixels);
                 sdl.PlayAudio(board.Audio);
             }

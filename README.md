@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for seven Z80-based arcade games, built with .NET 10 and SDL 3.
+Arcade is a desktop emulator for eight arcade games, built with .NET 10 and SDL 3 around a shared Z80 core.
 
 ## Getting started
 
@@ -12,6 +12,7 @@ If Arcade cannot find SDL, set `ARCADE_SDL3` to the full path to the SDL library
 
 ## Games
 
+- [Space Invaders](ROMs/invaders/README.md)
 - [Pac-Man](ROMs/pacman/README.md)
 - [Galaxian](ROMs/galaxian/README.md)
 - [Frogger](ROMs/frogger/README.md)

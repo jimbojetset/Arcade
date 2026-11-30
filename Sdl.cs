@@ -10,8 +10,8 @@ internal sealed unsafe class Sdl : IDisposable
     private const int MenuWidth = 880, MenuHeight = 808;
     private const uint Argb8888 = 0x16362004;
     private const uint AlphaBlend = 1;
-    private static readonly int[] Scancodes = [82, 81, 80, 79, 29, 27, 30, 31, 6, 40, 41, 62];
-    private nint window, renderer, texture, audio;
+    private static readonly int[] Scancodes = [82, 81, 80, 79, 29, 27, 30, 31, 6, 40, 41, 62, 18, 19, 23];
+    private nint window, renderer, texture, backdrop, audio;
     private nint[] banners = [];
 
     static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, FindSdl);
@@ -81,6 +81,11 @@ internal sealed unsafe class Sdl : IDisposable
 
     public void SetGame(GameDefinition? game)
     {
+        if (backdrop != 0)
+        {
+            SDL_DestroyTexture(backdrop);
+            backdrop = 0;
+        }
         if (texture != 0)
         {
             SDL_DestroyTexture(texture);
@@ -92,6 +97,17 @@ internal sealed unsafe class Sdl : IDisposable
         texture = SDL_CreateTexture(renderer, Argb8888, 1, game.Width, game.Height);
         if (texture == 0 || !SDL_SetTextureScaleMode(texture, 0))
             throw Error("SDL framebuffer");
+        if (game.Backdrop is string path)
+        {
+            nint surface = SDL_LoadPNG(Path.Combine(AppContext.BaseDirectory, path));
+            if (surface == 0)
+                throw Error("SDL cabinet backdrop");
+            backdrop = SDL_CreateTextureFromSurface(renderer, surface);
+            SDL_DestroySurface(surface);
+            if (backdrop == 0 || !SDL_SetTextureColorMod(backdrop, 204, 204, 204) ||
+                !SDL_SetTextureBlendMode(texture, AlphaBlend))
+                throw Error("SDL cabinet texture");
+        }
     }
 
     public void DrawGame(GameDefinition game, uint[] pixels)
@@ -119,6 +135,8 @@ internal sealed unsafe class Sdl : IDisposable
         var origin = new Point(0, 0);
         Colour(0);
         SDL_RenderClear(renderer);
+        if (backdrop != 0 && !SDL_RenderTextureRotated(renderer, backdrop, 0, &screen, 0, null, 0))
+            throw Error("SDL draw cabinet backdrop");
         if (!SDL_RenderTextureRotated(renderer, texture, 0, &rect, game.Rotation, &origin, 0))
             throw Error("SDL draw");
         if (scale >= 2)
@@ -183,19 +201,13 @@ internal sealed unsafe class Sdl : IDisposable
         SDL_RenderClear(renderer);
 
         const int width = MenuBanners.Width, height = MenuBanners.Height;
-        const int x = (MenuWidth - width) / 2, right = x + width;
+        const int x = (MenuWidth - width) / 2;
         Fill(22, 18, 836, 772, 0x161423);
         Fill(24, 20, 832, 768, 0x0d0c16);
-        Fill(x, 65, width, 2, 0x4d455e);
-        Fill(x, 65, 146, 2, 0xffcf66);
-        Text(x, 29, "ARCADE", 0xffe8b1, 3);
-        Fill(right - 84, 34, 84, 14, 0x201b2b);
-        for (int i = 0; i < 6; i++)
-            Fill(right - 80 + i * 13, 38, 8, 6, i < 3 ? 0xb65f56u : 0x554164u);
 
         for (int i = 0; i < games.Length; i++)
         {
-            int y = 88 + i * (height + 8);
+            int y = 25 + i * (height + 8);
             uint accent = MenuBanners.Accent(games[i].Id);
             if (i == selected)
             {
@@ -227,19 +239,19 @@ internal sealed unsafe class Sdl : IDisposable
         {
             string detail = message ?? status[selected].Detail;
             const int maxChars = controlsWidth / 8;
-            Text(controlsX, 694, detail.Length > maxChars ? detail[..(maxChars - 3)] + "..." : detail, 0xeab89a);
+            Text(controlsX, 710, detail.Length > maxChars ? detail[..(maxChars - 3)] + "..." : detail, 0xeab89a);
         }
 
         const int column = controlsWidth / 4;
-        Fill(controlsX, 712, controlsWidth, 1, 0x50455e);
-        Key(controlsX, 724, "UP/DOWN", "SELECT");
-        Key(controlsX + column, 724, "RETURN", "PLAY");
-        Key(controlsX + 2 * column, 724, "ESC", "BACK");
-        Key(controlsX + 3 * column, 724, "F5", "RESCAN ROMS");
-        Key(controlsX, 755, "ARROWS", "MOVE");
-        Key(controlsX + column, 755, "C", "COIN");
-        Key(controlsX + 2 * column, 755, "1 / 2", "START");
-        Key(controlsX + 3 * column, 755, "Z / X", "FIRE");
+        Fill(controlsX, 725, controlsWidth, 1, 0x50455e);
+        Key(controlsX, 735, "UP/DOWN", "SELECT");
+        Key(controlsX + column, 735, "RETURN", "PLAY");
+        Key(controlsX + 2 * column, 735, "ESC", "BACK");
+        Key(controlsX + 3 * column, 735, "F5", "RESCAN ROMS");
+        Key(controlsX, 763, "ARROWS", "MOVE");
+        Key(controlsX + column, 763, "C", "COIN");
+        Key(controlsX + 2 * column, 763, "1 / 2", "START");
+        Key(controlsX + 3 * column, 763, "Z / X", "FIRE");
         SDL_RenderPresent(renderer);
     }
 
@@ -295,11 +307,12 @@ internal sealed unsafe class Sdl : IDisposable
     {
         ClearBanners();
         if (audio != 0) SDL_DestroyAudioStream(audio);
+        if (backdrop != 0) SDL_DestroyTexture(backdrop);
         if (texture != 0) SDL_DestroyTexture(texture);
         if (renderer != 0) SDL_DestroyRenderer(renderer);
         if (window != 0) SDL_DestroyWindow(window);
         SDL_Quit();
-        audio = texture = renderer = window = 0;
+        audio = texture = backdrop = renderer = window = 0;
     }
 
     private static InvalidOperationException Error(string operation) =>
@@ -337,6 +350,8 @@ internal sealed unsafe class Sdl : IDisposable
     [DllImport(Library)] private static extern nint SDL_CreateTextureFromSurface(nint renderer, nint surface);
     [DllImport(Library)] private static extern void SDL_DestroyTexture(nint texture);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetTextureScaleMode(nint texture, int mode);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetTextureColorMod(nint texture, byte r, byte g, byte b);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetTextureBlendMode(nint texture, uint blendMode);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_UpdateTexture(nint texture, nint rect, void* pixels, int pitch);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_RenderTextureRotated(nint renderer, nint texture,
         nint source, Rect* destination, double angle, Point* center, int flip);
