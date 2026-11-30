@@ -13,6 +13,9 @@ internal static class ArcadeChecks
         NmiBoards();
         PacManVector();
         InvadersPortsAndInterrupts();
+        InvadersHighScore();
+        HighScoreFiles();
+        HighScoreRamLifecycle();
         GalaxianSound();
         CapcomBankSwitch();
         DonkeyKongDma();
@@ -20,7 +23,7 @@ internal static class ArcadeChecks
         DonkeyKongSoundPins();
         KonamiSoundLatch("frogger", 0xd000, 2, 0x80, 0x40, 0x4400);
         KonamiSoundLatch("scramble", 0x8200, 1, 0x40, 0x80, 0x8400);
-        Console.WriteLine("19 cabinet checks passed, including a synthetic frame on all eight boards.");
+        Console.WriteLine("22 cabinet checks passed, including high-score persistence and a synthetic frame on all eight boards.");
     }
 
     private static Dictionary<string, byte[]> Regions(GameDefinition game) =>
@@ -160,6 +163,109 @@ internal static class ArcadeChecks
         Check(bus.ReadPort(1) == 0x7a, "Space Invaders coin and first Easter egg input");
         board.RunFrame(Controls.InvadersEgg2);
         Check(bus.ReadPort(1) == 0x3d, "Space Invaders second Easter egg input");
+    }
+
+    private static void InvadersHighScore()
+    {
+        var game = Game("invaders");
+        var roms = Regions(game);
+        byte[] initialise = [0x21, 0, 0, 0x22, 0xf4, 0x20, 0xc3, 0xdc, 0x18];
+        byte[] scoreRoutine = [0x2a, 0xf4, 0x20, 0x22, 0, 0x20, 0x3e, 0x78, 0x32, 0xf4, 0x20,
+            0xdb, 1, 0xe6, 4, 0xca, 0xe7, 0x18, 0x3e, 0x56, 0x32, 0xf5, 0x20, 0xc3, 0x95, 0x16];
+        initialise.CopyTo(roms["maincpu"], 0);
+        scoreRoutine.CopyTo(roms["maincpu"], 0x18dc);
+        roms["maincpu"][0x1695] = 0x76;
+
+        var board = game.Boot(roms);
+        var scores = (IHighScoreBoard)board;
+        var bus = (IZ80Bus)board;
+        byte[] initialScore = [0x34, 0x12];
+        byte[] finalScore = [0x78, 0x56];
+        Check(!scores.TryRestoreHighScores([0x9a, 0]), "Space Invaders rejects invalid BCD");
+        Check(scores.TryRestoreHighScores(initialScore) && scores.ReadHighScores().IsEmpty,
+            "Space Invaders queues the saved score until the ROM initializes RAM");
+        board.RunFrame(Controls.None);
+        Check(bus.ReadMemory(0x2000) == 0x34 && bus.ReadMemory(0x2001) == 0x12,
+            "Space Invaders ROM reads the restored score on its first draw");
+        Check(bus.ReadMemory(0x20f4) == 0x78 && scores.ReadHighScores().SequenceEqual(initialScore),
+            "Space Invaders keeps the previous score while the ROM is between byte writes");
+        board.RunFrame(Controls.Start1);
+        Check(scores.ReadHighScores().SequenceEqual(finalScore), "Space Invaders publishes the complete score");
+    }
+
+    private static void HighScoreFiles()
+    {
+        var root = Directory.CreateTempSubdirectory("arcade-scores-");
+        try
+        {
+            var game = Game("invaders");
+            var board = new ScoreTable();
+            var session = new HighScoreSave(game, board, root.FullName);
+            session.Update();
+            session.Flush();
+            board.Scores = [0, 0, (byte)'A', (byte)'A', (byte)'A', 0xff];
+            session.Update();
+            session.Flush();
+            Check(root.GetFiles("*.json", SearchOption.AllDirectories).Length == 0,
+                "uninitialized RAM and a new game's default table produce no save");
+
+            byte[] earned = [0x34, 0x12, (byte)'J', (byte)'B', (byte)'B', 0xff];
+            board.Scores = earned.ToArray();
+            session.Update();
+            board.Scores[0] = 0;
+            session.Flush();
+            Check(root.GetFiles("*.json", SearchOption.AllDirectories).Length == 1,
+                "pending score is flushed once to a per-ROM-set file");
+
+            var relaunched = new ScoreTable();
+            _ = new HighScoreSave(game, relaunched, root.FullName);
+            Check(relaunched.Scores.AsSpan().SequenceEqual(earned), "table bytes and initials round-trip");
+
+            var otherRom = game with { Chips = [game.Chips[0] with { Sha1 = new string('0', 40) }, .. game.Chips[1..]] };
+            var otherBoard = new ScoreTable();
+            _ = new HighScoreSave(otherRom, otherBoard, root.FullName);
+            Check(otherBoard.Scores.Length == 0, "a different ROM set has its own scores");
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    private static void HighScoreRamLifecycle()
+    {
+        byte[] ranks = [1, 2, 3, 4];
+        byte[] headline = [5, 6];
+        byte[] stored = [7, 8, 9, 10, 11, 12];
+        var scores = new HighScoreRam(ranks, headline);
+        Check(!scores.TryRestoreHighScores([0]), "reject a score payload of the wrong size");
+        Check(scores.TryRestoreHighScores(stored) && scores.ReadHighScores().IsEmpty && ranks[0] == 1,
+            "score restoration waits for the ROM");
+        Check(scores.Initialize() && ranks.AsSpan().SequenceEqual(stored.AsSpan(0, 4)) &&
+            headline.AsSpan().SequenceEqual(stored.AsSpan(4)), "restore both score regions together");
+
+        ranks[1] = 13;
+        Check(scores.ReadHighScores()[1] == 8, "unconfirmed score edits stay out of the snapshot");
+        scores.Capture();
+        Check(scores.ReadHighScores()[1] == 13, "committed score edit publishes the new record");
+        scores.Reset();
+        Array.Clear(ranks);
+        Array.Clear(headline);
+        Check(scores.ReadHighScores().IsEmpty && scores.Initialize() && ranks[1] == 13 && headline[0] == 11,
+            "board reset restores the last completed score, including pending disk writes");
+    }
+
+    private sealed class ScoreTable : IHighScoreBoard
+    {
+        public int HighScoreLayoutVersion => 1;
+        public byte[] Scores { get; set; } = [];
+        public ReadOnlySpan<byte> ReadHighScores() => Scores;
+
+        public bool TryRestoreHighScores(ReadOnlySpan<byte> scores)
+        {
+            Scores = scores.ToArray();
+            return true;
+        }
     }
 
     private static void CapcomBankSwitch()

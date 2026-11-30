@@ -8,6 +8,7 @@ internal sealed partial class GalaxianBoard : IGameBoard, IZ80Bus
     private const int StarPeriod = 0x1ffff;
     private readonly byte[] program, graphics;
     private readonly byte[] work = new byte[0x400], video = new byte[0x400], objects = new byte[0x100];
+    private readonly HighScoreRam highScores;
     private readonly byte[] starPattern = new byte[StarPeriod];
     private readonly uint[] palette = new uint[32];
     private readonly short[] samples = new short[792];
@@ -20,9 +21,11 @@ internal sealed partial class GalaxianBoard : IGameBoard, IZ80Bus
 
     public uint[] Pixels { get; } = new uint[Width * Height];
     public ReadOnlySpan<short> Audio => samples;
+    public IHighScoreBoard HighScores => highScores;
 
     private GalaxianBoard(IReadOnlyDictionary<string, byte[]> roms)
     {
+        highScores = new HighScoreRam(work.AsMemory(0xa8, 3));
         program = roms["maincpu"];
         graphics = roms["gfx1"];
         for (int i = 0; i < palette.Length; i++)
@@ -100,6 +103,7 @@ internal sealed partial class GalaxianBoard : IGameBoard, IZ80Bus
         controls = input;
         if (++watchdog == 180)
         {
+            highScores.Reset();
             z80.NmiLine = nmi = stars = flipX = flipY = false;
             z80.Reset();
             frameClock = 0;
@@ -113,7 +117,14 @@ internal sealed partial class GalaxianBoard : IGameBoard, IZ80Bus
                 z80.NmiLine = true;
             }
             long deadline = frameClock + (i + 1) * 64;
-            while (z80.TStates < deadline) z80.Step();
+            while (z80.TStates < deadline)
+            {
+                z80.Step();
+                if (z80.PC == 0x200a)
+                    highScores.Initialize();
+                else if (z80.PC == 0x21f7)
+                    highScores.Capture();
+            }
             samples[i] = sound.Sample();
         }
         frameClock += FrameClocks;

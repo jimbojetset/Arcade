@@ -7,6 +7,10 @@ The supported release is the **Taito / Midway** set. Place these files in this f
 - `invaders.f`
 - `invaders.e`
 
+## High score
+
+Arcade saves the high score automatically when the game records a new record. The saved score appears on the game's own scoreboard the next time you launch Space Invaders. Save files are kept in the `Arcade/HighScores/invaders/` folder in your user application data directory.
+
 ## Controls
 
 Use the left and right arrows to move and `Z` to fire. Both players use the same controls on their turn. Press `C` for a credit, `1` for a one-player game, or `2` for a two-player game.

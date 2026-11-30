@@ -2,10 +2,12 @@ using Arcade.CPU;
 
 namespace Arcade.SpaceInvaders;
 
-internal sealed partial class SpaceInvadersBoard : IGameBoard, IZ80Bus
+internal sealed partial class SpaceInvadersBoard : IGameBoard, IZ80Bus, IHighScoreBoard
 {
     private const int Width = 256, Height = 224;
     private const int CpuClock = 1_996_800, LineClocks = 128, FrameClocks = 262 * LineClocks;
+    private const int HighScoreOffset = 0xf4, HighScoreLength = 2;
+    private const ushort DrawInitialStatus = 0x18dc, HighScoreUpdated = 0x1695;
 
     private readonly byte[] program;
     private readonly byte[] ram = new byte[0x2000];
@@ -16,15 +18,31 @@ internal sealed partial class SpaceInvadersBoard : IGameBoard, IZ80Bus
     private byte port1, port2, interruptVector;
     private long frameStart, frameEnd;
     private int audioLength, sampleRemainder;
+    private byte[]? highScores;
+    private bool highScoresReady;
 
     public uint[] Pixels { get; } = new uint[Width * Height];
     public ReadOnlySpan<short> Audio => samples.AsSpan(0, audioLength);
+    public int HighScoreLayoutVersion => 1;
 
     private SpaceInvadersBoard(byte[] program)
     {
         this.program = program;
         z80 = new Z80(this);
     }
+
+    public bool TryRestoreHighScores(ReadOnlySpan<byte> scores)
+    {
+        if (highScoresReady || scores.Length != HighScoreLength || !IsBcd(scores[0]) || !IsBcd(scores[1]))
+            return false;
+
+        highScores = scores.ToArray();
+        return true;
+    }
+
+    public ReadOnlySpan<byte> ReadHighScores() => highScoresReady ? highScores : [];
+
+    private static bool IsBcd(byte value) => (value & 15) <= 9 && (value >> 4) <= 9;
 
     public byte ReadMemory(ushort address)
     {
@@ -107,7 +125,22 @@ internal sealed partial class SpaceInvadersBoard : IGameBoard, IZ80Bus
     private void RunUntil(long cycle)
     {
         while (z80.TStates < cycle)
+        {
             z80.Step();
+            if (z80.PC == DrawInitialStatus)
+            {
+                var score = ram.AsSpan(HighScoreOffset, HighScoreLength);
+                if (highScores is null)
+                    highScores = score.ToArray();
+                else
+                    highScores.AsSpan().CopyTo(score);
+                highScoresReady = true;
+            }
+            else if (z80.PC == HighScoreUpdated && highScoresReady)
+            {
+                ram.AsSpan(HighScoreOffset, HighScoreLength).CopyTo(highScores);
+            }
+        }
     }
 
     private void Interrupt(byte vector)

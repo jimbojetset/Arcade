@@ -21,6 +21,10 @@ If Arcade cannot find SDL, set `ARCADE_SDL3` to the full path to the SDL library
 - [Galaga](ROMs/galaga/README.md)
 - [1942](ROMs/1942/README.md)
 
+## High scores
+
+Arcade saves each game's scores and ranking tables automatically. Names are saved once the game completes its name-entry screen. The saved records reappear on the game's own scoreboard after relaunch. Files are stored per ROM set under `Arcade/HighScores/` in your user application data directory.
+
 ## Controls
 
 | Key | Action |
@@ -35,6 +39,7 @@ If Arcade cannot find SDL, set `ARCADE_SDL3` to the full path to the SDL library
 | Ctrl+S | Save a PNG screenshot of the game |
 | Esc | Return to the menu or quit from the menu |
 | F5 | Rescan ROMs from the menu |
+| F6 | Toggle CRT scanlines |
 
 During gameplay, use a joystick's stick or directional hat to move. Its first two buttons act as `Z` and `X`. On an SDL-mapped gamepad, use the left stick or D-pad to move and the bottom and right face buttons for `Z` and `X` respectively. Use the keyboard for coin, player start, and menu controls.
 

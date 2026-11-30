@@ -8,6 +8,7 @@ internal sealed partial class PacManBoard : IGameBoard, IZ80Bus
     private readonly byte[] program, graphics, colours, waveform;
     private readonly byte[] video = new byte[0x800];
     private readonly byte[] ram = new byte[0x400];
+    private readonly HighScoreRam highScores;
     private readonly byte[] spritePosition = new byte[16];
     private readonly byte[] sound = new byte[32];
     private readonly int[] phase = new int[3];
@@ -22,9 +23,11 @@ internal sealed partial class PacManBoard : IGameBoard, IZ80Bus
 
     public uint[] Pixels { get; } = new uint[Width * Height];
     public ReadOnlySpan<short> Audio => samples;
+    public IHighScoreBoard HighScores => highScores;
 
     private PacManBoard(IReadOnlyDictionary<string, byte[]> roms)
     {
+        highScores = new HighScoreRam(ram.AsMemory(0x288, 4));
         program = roms["maincpu"];
         graphics = roms["gfx1"];
         colours = roms["proms"];
@@ -64,7 +67,13 @@ internal sealed partial class PacManBoard : IGameBoard, IZ80Bus
         int a = address & 0x5fff;
         if ((address & 0x4000) == 0) return;
         if (a < 0x4800) { video[a - 0x4000] = value; return; }
-        if (a is >= 0x4c00 and < 0x5000) { ram[a - 0x4c00] = value; return; }
+        if (a is >= 0x4c00 and < 0x5000)
+        {
+            ram[a - 0x4c00] = value;
+            if (a == 0x4e8a && z80.PC == 0x2aa6)
+                highScores.Capture();
+            return;
+        }
         switch (a & 0x50c0)
         {
             case 0x5000:
@@ -106,6 +115,7 @@ internal sealed partial class PacManBoard : IGameBoard, IZ80Bus
         controls = input;
         if (++watchdog >= 16)
         {
+            highScores.Reset();
             z80.Reset();
             z80.IntLine = interruptEnabled = soundEnabled = flip = false;
             watchdog = 0;
@@ -120,7 +130,21 @@ internal sealed partial class PacManBoard : IGameBoard, IZ80Bus
             samples[i] = SoundSample();
         }
         frameEnd += FrameClocks;
+        if (video[0x3d1] == 0x48 && video.AsSpan(0x3ed, 6).IndexOfAnyExcept((byte)0x40) < 0 &&
+            highScores.Initialize())
+            DrawHighScore();
         Render();
+    }
+
+    private void DrawHighScore()
+    {
+        bool leading = true;
+        for (int digit = 5; digit >= 0; digit--)
+        {
+            int value = ram[0x288 + digit / 2] >> (4 * (digit & 1)) & 15;
+            leading = leading && digit >= 2 && value == 0;
+            video[0x3ed + digit] = (byte)(leading ? 0x40 : value);
+        }
     }
 
     private short SoundSample()

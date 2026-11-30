@@ -9,6 +9,7 @@ internal sealed partial class GalagaBoard : IGameBoard
     private readonly long[] resetClock = new long[3];
     private readonly byte[] video = new byte[0x800];
     private readonly byte[] ram1 = new byte[0x400], ram2 = new byte[0x400], ram3 = new byte[0x400];
+    private readonly HighScoreRam highScores;
     private readonly byte[] characterRom, spriteRom, prom, waveform;
     private readonly uint[] palette = new uint[32];
     private readonly byte[] voices = new byte[32];
@@ -22,9 +23,11 @@ internal sealed partial class GalagaBoard : IGameBoard
 
     public uint[] Pixels { get; } = new uint[Width * Height];
     public ReadOnlySpan<short> Audio => samples;
+    public IHighScoreBoard HighScores => highScores;
 
     private GalagaBoard(IReadOnlyDictionary<string, byte[]> roms)
     {
+        highScores = new HighScoreRam(ram1.AsMemory(0x220, 45), video.AsMemory(0x3ed, 6));
         characterRom = roms["gfx1"];
         spriteRom = roms["gfx2"];
         prom = roms["proms"];
@@ -118,6 +121,7 @@ internal sealed partial class GalagaBoard : IGameBoard
         io.Controls = controls;
         if (++watchdog == 8)
         {
+            highScores.Reset();
             for (int i = 0; i < 3; i++) ResetCpu(i);
             watchdog = 0;
             released = false;
@@ -146,7 +150,20 @@ internal sealed partial class GalagaBoard : IGameBoard
                 frameTime += 16;
                 int count = released ? 3 : 1;
                 for (int index = 0; index < count; index++)
-                    while (cpu[index].TStates + resetClock[index] < frameTime) cpu[index].Step();
+                {
+                    var processor = cpu[index];
+                    while (processor.TStates + resetClock[index] < frameTime)
+                    {
+                        processor.Step();
+                        if (index == 0)
+                        {
+                            if (processor.PC == 0x0344)
+                                highScores.Initialize();
+                            else if (processor.PC == 0x054a)
+                                highScores.Capture();
+                        }
+                    }
+                }
             }
             samples[i] = MixAudio();
         }

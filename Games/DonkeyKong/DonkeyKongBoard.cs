@@ -6,6 +6,7 @@ internal sealed partial class DonkeyKongBoard : IGameBoard, IZ80Bus
 {
     private readonly byte[] program, characterRom, spriteRom, colourProm;
     private readonly byte[] ram = new byte[0x0c00], spriteRam = new byte[0x400], video = new byte[0x400];
+    private readonly HighScoreRam highScores;
     private readonly ushort[] dmaRegisters = new ushort[8];
     private readonly uint[] palette = new uint[256];
     private readonly short[] samples = new short[792];
@@ -19,9 +20,11 @@ internal sealed partial class DonkeyKongBoard : IGameBoard, IZ80Bus
 
     public uint[] Pixels { get; } = new uint[256 * 224];
     public ReadOnlySpan<short> Audio => samples;
+    public IHighScoreBoard HighScores => highScores;
 
     private DonkeyKongBoard(IReadOnlyDictionary<string, byte[]> roms)
     {
+        highScores = new HighScoreRam(ram.AsMemory(0x100, 5 * 0x22), ram.AsMemory(0xb8, 3));
         program = roms["maincpu"];
         characterRom = roms["gfx1"];
         spriteRom = roms["gfx2"];
@@ -141,6 +144,7 @@ internal sealed partial class DonkeyKongBoard : IGameBoard, IZ80Bus
         controls = input;
         if (++watchdog == 180)
         {
+            highScores.Reset();
             z80.NmiLine = nmiEnabled = false;
             z80.Reset();
             frameClocks = stolenClocks = watchdog = dmaMode = 0;
@@ -157,12 +161,24 @@ internal sealed partial class DonkeyKongBoard : IGameBoard, IZ80Bus
             while (z80.TStates + stolenClocks < deadline)
             {
                 z80.Step();
+                if (z80.PC == 0x0265)
+                    highScores.Initialize();
+                else if (z80.PC == 0x15e8 && ScoreNamesComplete())
+                    highScores.Capture();
                 if (dmaRequest && (dmaMode & 3) == 3) TransferSprites();
             }
             samples[i] = sound.Sample();
         }
         frameClocks += 192 * 264;
         Render();
+    }
+
+    private bool ScoreNamesComplete()
+    {
+        for (int entry = 0; entry < 5; entry++)
+            if (ram[0x11c + entry * 0x22] is 1 or 3)
+                return false;
+        return true;
     }
 
     private void Render()

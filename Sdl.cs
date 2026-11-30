@@ -5,10 +5,10 @@ namespace Arcade;
 
 internal sealed unsafe class Sdl : IDisposable
 {
-    public const int Up = 0, Down = 1, Enter = 9, Escape = 10, Refresh = 11, Pause = 15, Screenshot = 16;
-    private const string Library = "SDL3";
+    public const int Up = 0, Down = 1, Enter = 9, Escape = 10, Refresh = 11, Pause = 15, Screenshot = 16, ToggleScanlines = 17;
+    private const string Library = "SDL3", CabinetTitle = "Arcade";
     private const int MenuWidth = 880, MenuHeight = 808;
-    private const int KeyS = 22, LeftCtrl = 224, RightCtrl = 228;
+    private const int KeyS = 22, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
     private const uint Argb8888 = 0x16362004;
     private const uint AlphaBlend = 1;
     private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
@@ -45,7 +45,7 @@ internal sealed unsafe class Sdl : IDisposable
     {
         if (!SDL_Init(0x20))
             throw Error("SDL video");
-        if (!SDL_CreateWindowAndRenderer("Arcade", MenuWidth, MenuHeight, 0x20, out window, out renderer))
+        if (!SDL_CreateWindowAndRenderer(CabinetTitle, MenuWidth, MenuHeight, 0x20, out window, out renderer))
         {
             var error = Error("SDL window");
             Dispose();
@@ -103,6 +103,8 @@ internal sealed unsafe class Sdl : IDisposable
         screenshotChord = KeyDown(KeyS) && (screenshotChord || ctrl);
         if (screenshotChord)
             keys |= 1u << Screenshot;
+        if (KeyDown(KeyF6))
+            keys |= 1u << ToggleScanlines;
         return keys;
     }
 
@@ -193,6 +195,8 @@ internal sealed unsafe class Sdl : IDisposable
 
     public void SetGame(GameDefinition? game)
     {
+        if (!SDL_SetWindowTitle(window, game?.Title ?? CabinetTitle))
+            throw Error("SDL window title");
         if (backdrop != 0)
         {
             SDL_DestroyTexture(backdrop);
@@ -222,7 +226,8 @@ internal sealed unsafe class Sdl : IDisposable
         }
     }
 
-    public void DrawGame(GameDefinition game, uint[] pixels, bool paused = false, bool screenshot = false)
+    public void DrawGame(GameDefinition game, uint[] pixels, bool paused = false, bool screenshot = false,
+        bool showScanlines = true)
     {
         fixed (uint* data = pixels)
             if (!SDL_UpdateTexture(texture, 0, data, game.Width * 4))
@@ -251,7 +256,7 @@ internal sealed unsafe class Sdl : IDisposable
             throw Error("SDL draw cabinet backdrop");
         if (!SDL_RenderTextureRotated(renderer, texture, 0, &rect, game.Rotation, &origin, 0))
             throw Error("SDL draw");
-        if (scale >= 2)
+        if (showScanlines && scale >= 2)
             DrawScanlines(screen, game.Height, sideways);
         if (screenshot)
             SaveScreenshot(game.Id, screen);
@@ -382,7 +387,7 @@ internal sealed unsafe class Sdl : IDisposable
             }
             Fill(x, y, 4, height, i == selected ? 0xffdc86 : accent);
         }
-        const int controlsWidth = 710, controlsX = (MenuWidth - controlsWidth) / 2;
+        const int controlsWidth = 816, controlsX = (MenuWidth - controlsWidth) / 2;
         if (!status[selected].Ready)
         {
             string detail = message ?? status[selected].Detail;
@@ -390,7 +395,7 @@ internal sealed unsafe class Sdl : IDisposable
             Text(controlsX, 710, detail.Length > maxChars ? detail[..(maxChars - 3)] + "..." : detail, 0xeab89a);
         }
 
-        const int column = controlsWidth / 5;
+        const int column = controlsWidth / 6;
         Fill(controlsX, 725, controlsWidth, 1, 0x50455e);
         Key(controlsX, 735, "UP/DOWN", "SELECT");
         Key(controlsX + column, 735, "RETURN", "PLAY");
@@ -402,6 +407,7 @@ internal sealed unsafe class Sdl : IDisposable
         Key(controlsX + 2 * column, 763, "1 / 2", "START");
         Key(controlsX + 3 * column, 763, "Z / X", "FIRE");
         Key(controlsX + 4 * column, 763, "CTRL+P", "PAUSE");
+        Key(controlsX + 5 * column, 763, "F6", "SCANLINES");
         SDL_RenderPresent(renderer);
     }
 
@@ -482,6 +488,8 @@ internal sealed unsafe class Sdl : IDisposable
     [DllImport(Library)] private static extern nint SDL_GetError();
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_CreateWindowAndRenderer(
         [MarshalAs(UnmanagedType.LPUTF8Str)] string title, int w, int h, ulong flags, out nint window, out nint renderer);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetWindowTitle(
+        nint window, [MarshalAs(UnmanagedType.LPUTF8Str)] string title);
     [DllImport(Library)] private static extern void SDL_DestroyWindow(nint window);
     [DllImport(Library)] private static extern void SDL_DestroyRenderer(nint renderer);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_PollEvent(void* data);

@@ -6,6 +6,7 @@ internal sealed partial class ScrambleBoard : IGameBoard, IZ80Bus
 {
     private readonly byte[] program, graphics;
     private readonly byte[] ram = new byte[2048], video = new byte[1024], objects = new byte[256];
+    private readonly HighScoreRam highScores;
     private readonly byte[,] ppiLatch = new byte[2, 3];
     private readonly byte[] ppiMode = [0x9b, 0x9b];
     private readonly uint[] palette = new uint[32];
@@ -24,9 +25,11 @@ internal sealed partial class ScrambleBoard : IGameBoard, IZ80Bus
 
     public uint[] Pixels { get; } = new uint[256 * 224];
     public ReadOnlySpan<short> Audio => samples;
+    public IHighScoreBoard HighScores => highScores;
 
     private ScrambleBoard(IReadOnlyDictionary<string, byte[]> roms)
     {
+        highScores = new HighScoreRam(ram.AsMemory(0x200, 30), ram.AsMemory(0xa8, 3));
         program = roms["maincpu"];
         byte[] soundRom;
         graphics = roms["gfx1"];
@@ -169,6 +172,7 @@ internal sealed partial class ScrambleBoard : IGameBoard, IZ80Bus
         controls = input;
         if (++watchdog == 180)
         {
+            highScores.Reset();
             gameCpu.NmiLine = nmi = flipX = flipY = false;
             soundCpu.IntLine = false;
             gameCpu.Reset();
@@ -184,7 +188,14 @@ internal sealed partial class ScrambleBoard : IGameBoard, IZ80Bus
                 gameCpu.NmiLine = true;
             }
             long deadline = frameTime + i + 1;
-            while (gameCpu.TStates < deadline * 64) gameCpu.Step();
+            while (gameCpu.TStates < deadline * 64)
+            {
+                gameCpu.Step();
+                if (gameCpu.PC == 0x01aa)
+                    highScores.Initialize();
+                else if (gameCpu.PC is 0x0337 or 0x139b)
+                    highScores.Capture();
+            }
             long soundDeadline = deadline * 14_318_181 / (8 * 48_000);
             while (soundCpu.TStates < soundDeadline) soundCpu.Step();
             short sample = sound.Sample();

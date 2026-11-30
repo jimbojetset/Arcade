@@ -6,6 +6,7 @@ internal sealed partial class Board1942 : IGameBoard, IZ80Bus
 {
     private readonly byte[] program, characterRom, tileRom, spriteRom, charProm, tileProm, spriteProm, irqProm;
     private readonly byte[] ram = new byte[0x1000], characters = new byte[0x800], tiles = new byte[0x400];
+    private readonly HighScoreRam highScores;
     private readonly byte[] sprites = new byte[0x80], soundLatch = new byte[2];
     private readonly uint[] palette = new uint[256];
     private readonly short[] samples = new short[806];
@@ -19,9 +20,11 @@ internal sealed partial class Board1942 : IGameBoard, IZ80Bus
 
     public uint[] Pixels { get; } = new uint[256 * 224];
     public ReadOnlySpan<short> Audio => samples.AsSpan(0, sampleCount);
+    public IHighScoreBoard HighScores => highScores;
 
     private Board1942(IReadOnlyDictionary<string, byte[]> roms)
     {
+        highScores = new HighScoreRam(ram.AsMemory(0x800, 25 * 16), ram.AsMemory(0x40, 8));
         program = roms["maincpu"];
         characterRom = roms["gfx1"];
         tileRom = roms["gfx2"];
@@ -108,7 +111,14 @@ internal sealed partial class Board1942 : IGameBoard, IZ80Bus
             for (int part = 0; part < 12; part++)
             {
                 frameTime += 16;
-                while (gameCpu.TStates < frameTime) gameCpu.Step();
+                while (gameCpu.TStates < frameTime)
+                {
+                    gameCpu.Step();
+                    if (gameCpu.PC == 0x0415)
+                        highScores.Initialize();
+                    else if (gameCpu.PC is 0x6add or 0x6cdf)
+                        highScores.Capture();
+                }
                 while (!soundReset && soundCpu.TStates + soundEpoch < frameTime) soundCpu.Step();
                 audioFraction += 16 * 48000;
                 if (audioFraction >= 3_000_000)

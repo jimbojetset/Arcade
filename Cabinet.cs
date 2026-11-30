@@ -25,6 +25,7 @@ internal interface IGameBoard
 {
     uint[] Pixels { get; }
     ReadOnlySpan<short> Audio { get; }
+    IHighScoreBoard? HighScores => this as IHighScoreBoard;
     void RunFrame(Controls controls);
 }
 
@@ -122,7 +123,8 @@ internal static class Cabinet
         int selected = 0;
         uint previous = 0;
         IGameBoard? board = null;
-        bool paused = false;
+        HighScoreSave? highScores = null;
+        bool paused = false, showScanlines = true;
         string? message = null;
         var clock = Stopwatch.StartNew();
         double nextFrame = 0;
@@ -130,11 +132,14 @@ internal static class Cabinet
         for (int frame = 0; frameLimit == 0 || frame < frameLimit; frame++)
         {
             if (!sdl.PumpEvents())
-                return;
+                break;
             uint keys = sdl.Keys();
             uint pressed = keys & ~previous;
             previous = keys;
             bool Pressed(int bit) => (pressed & (1u << bit)) != 0;
+
+            if (Pressed(Sdl.ToggleScanlines))
+                showScanlines = !showScanlines;
 
             if (board is null)
             {
@@ -157,6 +162,8 @@ internal static class Cabinet
                     {
                         board = game.Boot(RomFiles.Load(roms, game));
                         sdl.SetGame(game);
+                        if (board.HighScores is { } scoreBoard)
+                            highScores = new HighScoreSave(game, scoreBoard);
                         nextFrame = clock.Elapsed.TotalSeconds;
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -168,6 +175,8 @@ internal static class Cabinet
             }
             else if (Pressed(Sdl.Escape))
             {
+                highScores?.Flush();
+                highScores = null;
                 board = null;
                 paused = false;
                 sdl.ClearAudio();
@@ -191,8 +200,10 @@ internal static class Cabinet
                     if (board is SpaceInvadersBoard)
                         input |= (Controls)keys & (Controls.InvadersEgg1 | Controls.InvadersEgg2 | Controls.InvadersTilt);
                     board.RunFrame(input);
+                    highScores?.Update();
                 }
-                sdl.DrawGame(Games[selected], board.Pixels, paused, screenshot: Pressed(Sdl.Screenshot));
+                sdl.DrawGame(Games[selected], board.Pixels, paused, screenshot: Pressed(Sdl.Screenshot),
+                    showScanlines: showScanlines);
                 if (!paused)
                     sdl.PlayAudio(board.Audio);
             }
@@ -205,6 +216,7 @@ internal static class Cabinet
             if (nextFrame > now)
                 Thread.Sleep(TimeSpan.FromSeconds(nextFrame - now));
         }
+        highScores?.Flush();
     }
 
     private static string DefaultRomRoot()
