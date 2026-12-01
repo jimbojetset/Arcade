@@ -18,5 +18,16 @@ internal sealed partial class ScrambleBoard
             new("c2.5f", 0x0800, "a8b1ad19a95a9d35050a2ab7194cc96fc5afcdc9", "gfx1", 0x0000),
             new("c1.5h", 0x0800, "69844e48bb4d372cac7ae83c953df573c7ecbb7f", "gfx1", 0x0800),
             new("c01s.6e", 0x0020, "a25083c3e36d28afdefe4af6e6d4f3155e303625", "proms", 0x0000),
-        ], roms => new ScrambleBoard(roms));
+        ], roms => new ScrambleBoard(roms))
+    {
+        DefaultDips = 0,
+        DipSwitches =
+        [
+            new("Lives", 0x03, [(0, "3"), (1, "4"), (2, "5"), (3, "255 (cheat)")]),
+            new("Coinage", 0x0600,
+                [(0, "A 1/1, B 2/1, C 1/1"), (0x0200, "A 1/2, B 1/1, C 1/2"),
+                 (0x0400, "A 1/3, B 3/1, C 1/3"), (0x0600, "A 1/4, B 4/1, C 1/4")]),
+            new("Cabinet", 0x0800, [(0, "Upright"), (0x0800, "Cocktail")]),
+        ]
+    };
 }

@@ -18,5 +18,30 @@ internal sealed partial class GalagaBoard
             new("prom-3.1c", 0x0100, "cdd4bc1013f5c11984fdc4fd10e2d2e27120c1e5", "proms", 0x0120),
             new("prom-1.1d", 0x0100, "085ada18c498fdb18ecedef0ea8fe9217edb7b46", "namco", 0x0000),
             new("prom-2.5c", 0x0100, "0c4d0bee858b97632411c440bea6948a74759746", "namco", 0x0100, Required: false),
-        ], roms => new GalagaBoard(roms));
+        ], roms => new GalagaBoard(roms))
+    {
+        DefaultDips = 0x80f797,
+        DipSwitches =
+        [
+            new("Lives", 0xc0, [(0, "2"), (0x80, "3"), (0x40, "4"), (0xc0, "5")]),
+            new("Bonus Life", 0x38, [(0x20, "20K, 60K, then every 60K"), (0x18, "20K and 60K only"),
+                (0x10, "20K, 70K, then every 70K"), (0x30, "20K, 80K, then every 80K"), (0x38, "30K and 80K only"),
+                (0x08, "30K, 100K, then every 100K"), (0x28, "30K, 120K, then every 120K"), (0, "None")])
+            {
+                AlternateWhen = 0xc0,
+                AlternateChoices = [(0x20, "30K, 100K, then every 100K"), (0x18, "30K and 150K only"),
+                    (0x10, "30K, 120K, then every 120K"), (0x30, "30K, 150K, then every 150K"), (0x38, "30K only"),
+                    (0x08, "30K and 100K only"), (0x28, "30K and 120K only"), (0, "None")]
+            },
+            new("Difficulty", 0x0300, [(0x0300, "Easy"), (0, "Medium"), (0x0100, "Hard"), (0x0200, "Hardest")]),
+            new("Coinage", 0x07, [(0x04, "4 coins / credit"), (0x02, "3 coins / credit"), (0x06, "2 coins / credit"),
+                (0x07, "1 coin / credit"), (0x01, "2 coins / 3 credits"), (0x03, "1 coin / 2 credits"),
+                (0x05, "1 coin / 3 credits"), (0, "Free Play")]),
+            new("Cabinet", 0x8000, [(0x8000, "Upright"), (0, "Cocktail")]),
+            DipSwitch.Toggle("Demo Sounds", 0x0800, activeLow: true),
+            DipSwitch.Toggle("Freeze", 0x1000, activeLow: true),
+            DipSwitch.Toggle("Rack Test", 0x2000, activeLow: true),
+            DipSwitch.Toggle("Service Mode", 0x800000, activeLow: true),
+        ]
+    };
 }

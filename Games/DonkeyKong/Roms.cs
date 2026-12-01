@@ -19,5 +19,17 @@ internal sealed partial class DonkeyKongBoard
             new("c-2k.bpr", 0x0100, "b50ec9e1837c00c20fb2a4369ec7dd0358321127", "proms", 0x0000),
             new("c-2j.bpr", 0x0100, "f9c872da2fe8e800574ae3bf483fb3ccacc92eb3", "proms", 0x0100),
             new("v-5e.bpr", 0x0100, "c2bdccbf2654b64ea55cd589fd21323a9178a660", "proms", 0x0200),
-        ], roms => new DonkeyKongBoard(roms));
+        ], roms => new DonkeyKongBoard(roms))
+    {
+        DefaultDips = 0x80,
+        DipSwitches =
+        [
+            new("Lives", 0x03, [(0, "3"), (1, "4"), (2, "5"), (3, "6")]),
+            new("Bonus Life", 0x0c, [(0, "7000"), (0x04, "10000"), (0x08, "15000"), (0x0c, "20000")]),
+            new("Coinage", 0x70, [(0x70, "5 coins / credit"), (0x50, "4 coins / credit"), (0x30, "3 coins / credit"),
+                (0x10, "2 coins / credit"), (0, "1 coin / credit"), (0x20, "1 coin / 2 credits"),
+                (0x40, "1 coin / 3 credits"), (0x60, "1 coin / 4 credits")]),
+            new("Cabinet", 0x80, [(0x80, "Upright"), (0, "Cocktail")]),
+        ]
+    };
 }

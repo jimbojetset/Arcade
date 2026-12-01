@@ -7,12 +7,14 @@ internal sealed partial class GalagaBoard
         private readonly int[] coinage = [1, 1, 1, 1];
         private int creditParameters, credits, coins, inputIndex;
         private bool creditsMode, remap, allowStart;
-        private Controls lastCreditInput, lastFire;
+        private Controls lastCreditInput, lastFire, lastCocktailFire;
         private readonly byte[,] voices = new byte[3, 5];
         private readonly double[] envelope = new double[3];
         private int soundChannel, soundParameters, noise = 1, noiseCounter;
 
         public Controls Controls { get; set; }
+        public bool ServiceMode { get; set; }
+        public bool Cocktail { get; set; }
 
         public void StartTransfer() => inputIndex = 0;
 
@@ -20,7 +22,7 @@ internal sealed partial class GalagaBoard
         {
             creditParameters = credits = coins = inputIndex = 0;
             creditsMode = remap = allowStart = false;
-            lastCreditInput = lastFire = 0;
+            lastCreditInput = lastFire = lastCocktailFire = 0;
             soundChannel = soundParameters = 0;
             Array.Clear(envelope);
         }
@@ -50,9 +52,10 @@ internal sealed partial class GalagaBoard
             {
                 return port switch
                 {
-                    0 => (byte)(255 ^ Mask(Controls.Fire, 1) ^ Mask(Controls.Start1, 4) ^ Mask(Controls.Start2, 8)
-                        ^ Mask(Controls.Coin, 16)),
-                    1 => (byte)(255 ^ Mask(Controls.Right, 2) ^ Mask(Controls.Left, 8)),
+                    0 => (byte)((ServiceMode ? 0x7f : 0xff) ^ Mask(Controls.Fire, Cocktail ? 3 : 1)
+                        ^ Mask(Controls.Start1, 4) ^ Mask(Controls.Start2, 8) ^ Mask(Controls.Coin, 16)),
+                    1 => (byte)(255 ^ Mask(Controls.Right, Cocktail ? 0x22 : 2)
+                        ^ Mask(Controls.Left, Cocktail ? 0x88 : 8)),
                     _ => 0
                 };
             }
@@ -79,13 +82,14 @@ internal sealed partial class GalagaBoard
                 }
                 return (byte)((credits / 10) * 16 + credits % 10);
             }
-            if (port == 2) return remap ? (byte)0x38 : (byte)0x3f;
+            if (port == 2 && !Cocktail) return remap ? (byte)0x38 : (byte)0x3f;
+            ref Controls previousFire = ref (port == 2 ? ref lastCocktailFire : ref lastFire);
             int direction = remap ? Mask(Controls.Left, 6) | Mask(Controls.Right, 2)
                 : 15 ^ Mask(Controls.Left, 8) ^ Mask(Controls.Right, 2);
             if (remap && direction == 0) direction = 8;
             bool fire = (Controls & Controls.Fire) != 0;
-            bool edgeFire = fire && (lastFire & Controls.Fire) == 0;
-            lastFire = Controls;
+            bool edgeFire = fire && (previousFire & Controls.Fire) == 0;
+            previousFire = Controls;
             return (byte)(direction | (edgeFire ? 0 : 16) | (fire ? 0 : 32));
         }
 

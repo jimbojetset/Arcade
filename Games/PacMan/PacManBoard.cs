@@ -21,6 +21,10 @@ internal sealed partial class PacManBoard : IGameBoard, IZ80Bus
     private int watchdog;
     private Controls controls;
 
+    private uint dipSettings = Game.DefaultDips;
+
+    public void SetDips(uint settings) => dipSettings = settings;
+
     public uint[] Pixels { get; } = new uint[Width * Height];
     public ReadOnlySpan<short> Audio => samples;
     public IHighScoreBoard HighScores => highScores;
@@ -54,10 +58,10 @@ internal sealed partial class PacManBoard : IGameBoard, IZ80Bus
         if (a < 0x5000) return ram[a - 0x4c00];
         return (a & 0x50c0) switch
         {
-            0x5000 => (byte)(0xff ^ Input(Controls.Up, 1) ^ Input(Controls.Left, 2) ^
+            0x5000 => (byte)((0xef | (byte)(dipSettings >> 8)) ^ Input(Controls.Up, 1) ^ Input(Controls.Left, 2) ^
                 Input(Controls.Right, 4) ^ Input(Controls.Down, 8) ^ Input(Controls.Coin, 0x20)),
-            0x5040 => (byte)(0xff ^ Input(Controls.Start1, 0x20) ^ Input(Controls.Start2, 0x40)),
-            0x5080 => 0xc9,
+            0x5040 => (byte)((0xef | (byte)(dipSettings >> 16)) ^ Input(Controls.Start1, 0x20) ^ Input(Controls.Start2, 0x40)),
+            0x5080 => (byte)dipSettings,
             _ => 0
         };
     }

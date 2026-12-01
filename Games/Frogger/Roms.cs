@@ -13,5 +13,16 @@ internal sealed partial class FroggerBoard
             new("frogger.607", 0x0800, "78831fd287da18928651a8adb7e578d291493eff", "gfx1", 0x0000),
             new("frogger.606", 0x0800, "dd768967add61467baa08d5929001f157d6cd911", "gfx1", 0x0800),
             new("pr-91.6l", 0x0020, "66648b2b28d3dcbda5bdb2605d1977428939dd3c", "proms", 0x0000),
-        ], roms => new FroggerBoard(roms));
+        ], roms => new FroggerBoard(roms))
+    {
+        DefaultDips = 0,
+        DipSwitches =
+        [
+            new("Lives", 0x03, [(0, "3"), (1, "5"), (2, "7"), (3, "256 (cheat)")]),
+            new("Coinage", 0x0600,
+                [(0x0200, "A 2/1, B 2/1, C 2/1"), (0x0400, "A 2/1, B 1/3, C 2/1"),
+                 (0, "A 1/1, B 1/1, C 1/1"), (0x0600, "A 1/1, B 1/6, C 1/1")]),
+            new("Cabinet", 0x0800, [(0, "Upright"), (0x0800, "Cocktail")]),
+        ]
+    };
 }

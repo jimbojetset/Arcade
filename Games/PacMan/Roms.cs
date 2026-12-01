@@ -14,5 +14,17 @@ internal sealed partial class PacManBoard
             new("82s126.4a", 0x0100, "19097b5f60d1030f8b82d9f1d3a241f93e5c75d6", "proms", 0x0020),
             new("82s126.1m", 0x0100, "bbcec0570aeceb582ff8238a4bc8546a23430081", "namco", 0x0000),
             new("82s126.3m", 0x0100, "0c4d0bee858b97632411c440bea6948a74759746", "namco", 0x0100, Required: false),
-        ], roms => new PacManBoard(roms));
+        ], roms => new PacManBoard(roms))
+    {
+        DefaultDips = 0x1010c9,
+        DipSwitches =
+        [
+            new("Lives", 0x0c, [(0, "1"), (0x04, "2"), (0x08, "3"), (0x0c, "5")]),
+            new("Bonus Life", 0x30, [(0, "10000"), (0x10, "15000"), (0x20, "20000"), (0x30, "None")]),
+            new("Coinage", 0x03, [(0x03, "2 coins / credit"), (0x01, "1 coin / credit"),
+                (0x02, "1 coin / 2 credits"), (0, "Free Play")]),
+            DipSwitch.Toggle("Rack Test", 0x1000, activeLow: true),
+            DipSwitch.Toggle("Service Mode", 0x100000, activeLow: true),
+        ]
+    };
 }

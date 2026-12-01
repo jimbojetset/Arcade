@@ -10,6 +10,8 @@ internal static class ArcadeChecks
         RomLoading();
         foreach (var game in Cabinet.Games)
             DrawTile(game);
+        DipSwitchWiring();
+        GalagaCocktailCharacters();
         NmiBoards();
         PacManVector();
         InvadersPortsAndInterrupts();
@@ -23,7 +25,7 @@ internal static class ArcadeChecks
         DonkeyKongSoundPins();
         KonamiSoundLatch("frogger", 0xd000, 2, 0x80, 0x40, 0x4400);
         KonamiSoundLatch("scramble", 0x8200, 1, 0x40, 0x80, 0x8400);
-        Console.WriteLine("22 cabinet checks passed, including high-score persistence and a synthetic frame on all eight boards.");
+        Console.WriteLine("24 cabinet checks passed, including high-score persistence and a synthetic frame on all eight boards.");
     }
 
     private static Dictionary<string, byte[]> Regions(GameDefinition game) =>
@@ -31,6 +33,83 @@ internal static class ArcadeChecks
             region => region.Key, region => new byte[region.Max(chip => chip.Offset + chip.Length)]);
 
     private static GameDefinition Game(string id) => Cabinet.Games.Single(game => game.Id == id);
+
+    private static void DipSwitchWiring()
+    {
+        foreach (GameDefinition game in Cabinet.Games)
+        {
+            uint masks = 0;
+            Check(game.DipSwitches.Length > 0, $"{game.Id} has DIP switches");
+            foreach (DipSwitch dip in game.DipSwitches)
+            {
+                Check((masks & dip.Mask) == 0, $"{game.Id} {dip.Name} has unique pins");
+                masks |= dip.Mask;
+                Check(dip.Choices.Any(choice => choice.Bits == (game.DefaultDips & dip.Mask)),
+                    $"{game.Id} {dip.Name} defines its default");
+                Check(dip.Options(game.DefaultDips | dip.AlternateWhen).All(choice => (choice.Bits & ~dip.Mask) == 0),
+                    $"{game.Id} {dip.Name} choices only change their own pins");
+            }
+        }
+
+        CheckPins("invaders", 0x8b, bus => bus.ReadPort(2), 0x8b);
+        CheckPins("galaxian", 0x01c040, bus => bus.ReadMemory(0x6000), 0x40);
+        CheckPins("galaxian", 0x01c040, bus => bus.ReadMemory(0x6800), 0xc0);
+        CheckPins("galaxian", 0x01c040, bus => bus.ReadMemory(0x7000), 0x01);
+        CheckPins("pacman", 0xcc, bus => bus.ReadMemory(0x5000), 0xef);
+        CheckPins("pacman", 0xcc, bus => bus.ReadMemory(0x5040), 0xef);
+        CheckPins("pacman", 0xcc, bus => bus.ReadMemory(0x5080), 0xcc);
+        CheckPins("frogger", 0x0603, bus => bus.ReadMemory(0xe002), 0xff);
+        CheckPins("frogger", 0x0603, bus => bus.ReadMemory(0xe004), 0xf7);
+        CheckPins("scramble", 0x0603, bus => bus.ReadMemory(0x8101), 0xff);
+        CheckPins("scramble", 0x0603, bus => bus.ReadMemory(0x8102), 0xf7);
+        CheckPins("dkong", 0x8f, bus => bus.ReadMemory(0x7d80), 0x8f);
+        CheckPins("1942", 0x40b6, bus => bus.ReadMemory(0xc003), 0xb6);
+        CheckPins("1942", 0x40b6, bus => bus.ReadMemory(0xc004), 0x40);
+
+        var galaga = Game("galaga");
+        var bonus = galaga.DipSwitches.Single(dip => dip.Name == "Bonus Life");
+        Check(bonus.Options(galaga.DefaultDips).Single(choice => choice.Bits == 0x10).Label.Contains("70K"),
+            "Galaga bonus for three lives");
+        Check(bonus.Options(galaga.DefaultDips | 0xc0).Single(choice => choice.Bits == 0x10).Label.Contains("120K"),
+            "Galaga bonus for five lives");
+
+        static void CheckPins(string id, uint switches, Func<IZ80Bus, byte> read, byte expected)
+        {
+            var game = Game(id);
+            var board = game.Boot(Regions(game));
+            byte factory = read((IZ80Bus)board);
+            board.SetDips(switches);
+            Check(read((IZ80Bus)board) == expected, $"{id} applies switch bits at the hardware pins");
+            var fresh = game.Boot(Regions(game));
+            Check(read((IZ80Bus)fresh) == factory, $"{id} boots with factory settings");
+        }
+    }
+
+    private static void GalagaCocktailCharacters()
+    {
+        var game = Game("galaga");
+        var roms = Regions(game);
+        var characters = roms["gfx1"];
+        characters[16 + 8 + 2] = 0x08;
+        characters[16 + 5] = 0x02;
+        characters[0x810 + 8 + 2] = 0x01;
+        characters[0x810 + 5] = 0x04;
+        var palette = roms["proms"];
+        palette.AsSpan(0x20).Fill(15);
+        palette[0x21] = 1;
+        palette[17] = 7;
+
+        byte[] program = [0x3e, 1, 0x32, 0x40, 0x80, 0x3e, 0, 0x32, 0x07, 0xa0, 0x76];
+        program.CopyTo(roms["maincpu"], 0);
+        var upright = game.Boot(roms);
+        upright.RunFrame(Controls.None);
+        Check(upright.Pixels.Count(pixel => pixel == 0xffff0000) == 2, "Galaga character fixture");
+
+        roms["maincpu"][6] = 1;
+        var cocktail = game.Boot(roms);
+        cocktail.RunFrame(Controls.None);
+        Check(upright.Pixels.SequenceEqual(cocktail.Pixels.Reverse()), "Galaga cocktail characters rotate without distortion");
+    }
 
     private static void DrawTile(GameDefinition game)
     {

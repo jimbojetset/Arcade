@@ -23,6 +23,10 @@ internal sealed partial class ScrambleBoard : IGameBoard, IZ80Bus
     private int protection, frameNumber;
     private byte protectionResult;
 
+    private uint dipSettings = Game.DefaultDips;
+
+    public void SetDips(uint settings) => dipSettings = settings;
+
     public uint[] Pixels { get; } = new uint[256 * 224];
     public ReadOnlySpan<short> Audio => samples;
     public IHighScoreBoard HighScores => highScores;
@@ -102,12 +106,16 @@ internal sealed partial class ScrambleBoard : IGameBoard, IZ80Bus
     private byte ReadPpi(int chip, int port)
     {
         if (port == 3) return 0xff;
+        bool cocktail = (dipSettings & 0x0800) != 0;
         int pins = chip == 0 ? port switch
         {
             0 => 0xff ^ Input(Controls.Right, 0x10) ^ Input(Controls.Left, 0x20) ^ Input(Controls.Coin, 0x80)
+                ^ (cocktail ? Input(Controls.Up, 1) : 0)
                 ^ Input(Controls.Fire, 8) ^ Input(Controls.Fire2, 2),
-            1 => 0xfc ^ Input(Controls.Start1, 0x80) ^ Input(Controls.Start2, 0x40),
-            _ => (protectionResult >= 0x80 ? 0x51 : 0xf1) ^ Input(Controls.Up, 0x10) ^ Input(Controls.Down, 0x40)
+            1 => (0xfc | (byte)dipSettings) ^ Input(Controls.Start1, 0x80) ^ Input(Controls.Start2, 0x40)
+                ^ (cocktail ? Input(Controls.Right, 0x10) | Input(Controls.Left, 0x20) | Input(Controls.Fire, 8) | Input(Controls.Fire2, 4) : 0),
+            _ => ((protectionResult >= 0x80 ? 0x51 : 0xf1) | (byte)(dipSettings >> 8)) ^ Input(Controls.Up, 0x10) ^ Input(Controls.Down, 0x40)
+                ^ (cocktail ? Input(Controls.Down, 1) : 0)
         } : port == 2 ? protectionResult : 0;
         int input = InputMask(chip, port);
         return (byte)((pins & input) | (ppiLatch[chip, port] & ~input));

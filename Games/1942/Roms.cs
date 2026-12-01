@@ -31,5 +31,25 @@ internal sealed partial class Board1942
             new("sb-2.d1", 0x0100, "49de2819c4c92057fedcb20425282515d85829aa", "proms", 0x0000, Required: false),
             new("sb-3.d2", 0x0100, "38f30ac1e48632634e409f328ee3051b987de7ad", "proms", 0x0100, Required: false),
             new("sb-9.m11", 0x0100, "aee37d6cdc36acf0f11ff5f93e7b16e4b12f6c39", "proms", 0x0200, Required: false),
-        ], roms => new Board1942(roms));
+        ], roms => new Board1942(roms))
+    {
+        DefaultDips = 0xfff7,
+        DipSwitches =
+        [
+            new("Lives", 0xc0, [(0x80, "1"), (0x40, "2"), (0xc0, "3"), (0, "5")]),
+            new("Bonus Life", 0x30, [(0x30, "20K, 80K, then every 80K"), (0x20, "20K, 100K, then every 100K"),
+                (0x10, "30K, 80K, then every 80K"), (0, "30K, 100K, then every 100K")]),
+            new("Difficulty", 0x6000, [(0x4000, "Easy"), (0x6000, "Normal"), (0x2000, "Difficult"), (0, "Very Difficult")]),
+            new("Coin A", 0x07, [(1, "4 coins / credit"), (2, "3 coins / credit"), (4, "2 coins / credit"),
+                (7, "1 coin / credit"), (3, "2 coins / 3 credits"), (6, "1 coin / 2 credits"),
+                (5, "1 coin / 4 credits"), (0, "Free Play")]),
+            new("Coin B", 0x0700, [(0x0100, "4 coins / credit"), (0x0200, "3 coins / credit"), (0x0400, "2 coins / credit"),
+                (0x0700, "1 coin / credit"), (0x0300, "2 coins / 3 credits"), (0x0600, "1 coin / 2 credits"),
+                (0x0500, "1 coin / 4 credits"), (0, "Free Play")]),
+            new("Cabinet", 0x08, [(0, "Upright"), (0x08, "Cocktail")]),
+            DipSwitch.Toggle("Flip Screen", 0x1000, activeLow: true),
+            DipSwitch.Toggle("Screen Stop", 0x8000, activeLow: true),
+            DipSwitch.Toggle("Service Mode", 0x0800, activeLow: true),
+        ]
+    };
 }

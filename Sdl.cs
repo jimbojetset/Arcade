@@ -3,18 +3,20 @@ using System.Runtime.InteropServices;
 
 namespace Arcade;
 
-internal sealed unsafe class Sdl : IDisposable
+internal sealed unsafe partial class Sdl : IDisposable
 {
     public const int Up = 0, Down = 1, Enter = 9, Escape = 10, Refresh = 11, Pause = 15, Screenshot = 16, ToggleScanlines = 17;
     private const string Library = "SDL3", CabinetTitle = "Arcade";
     private const int MenuWidth = 880, MenuHeight = 808;
-    private const int KeyS = 22, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
+    private const int KeyS = 22, KeyF1 = 58, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
     private const uint Argb8888 = 0x16362004;
     private const uint AlphaBlend = 1;
     private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
+    private const uint WindowClose = 0x210, KeyDownEvent = 0x300, MouseDownEvent = 0x401;
     private const int StickDeadZone = 10000;
     private static readonly int[] Scancodes = [82, 81, 80, 79, 29, 27, 30, 31, 6, 40, 41, 62, 18, 19, 23];
     private nint window, renderer, texture, backdrop, audio;
+    private readonly uint windowId;
     private nint joystick, gamepad;
     private int joystickAxes, joystickButtons;
     private bool joystickHasHat, pauseChord;
@@ -52,6 +54,7 @@ internal sealed unsafe class Sdl : IDisposable
             throw error;
         }
 
+        windowId = SDL_GetWindowID(window);
         if (SDL_InitSubSystem(0x10))
         {
             var spec = new AudioSpec { Format = BitConverter.IsLittleEndian ? 0x8010u : 0x9010u,
@@ -71,15 +74,29 @@ internal sealed unsafe class Sdl : IDisposable
 
     public bool PumpEvents()
     {
-        ulong* data = stackalloc ulong[16];
+        DipSwitchAction = false;
+        SdlEvent data;
         bool joysticksChanged = false;
-        while (SDL_PollEvent(data))
+        while (SDL_PollEvent(&data))
         {
-            uint type = *(uint*)data;
-            if (type == 0x100)
+            if (data.Type == 0x100 || (data.Type == WindowClose && data.WindowId == windowId))
                 return false;
-            if (type is JoystickAdded or JoystickRemoved)
-                joysticksChanged = true;
+
+            bool dipEvent = DipSwitchesOpen && data.WindowId == dipWindowId;
+            switch (data.Type)
+            {
+                case WindowClose when dipEvent:
+                case KeyDownEvent when data.Scancode == KeyF1 && data.KeyRepeat == 0 &&
+                    (dipEvent || data.WindowId == windowId):
+                    DipSwitchAction = true;
+                    break;
+                case MouseDownEvent when dipEvent && data.MouseButton == 1:
+                    ClickDipSwitch(data.MouseX, data.MouseY);
+                    break;
+                case JoystickAdded or JoystickRemoved:
+                    joysticksChanged = true;
+                    break;
+            }
         }
         if (joysticksChanged)
             FindJoystick();
@@ -402,6 +419,7 @@ internal sealed unsafe class Sdl : IDisposable
         Key(controlsX + 2 * column, 735, "ESC", "BACK");
         Key(controlsX + 3 * column, 735, "F5", "RESCAN ROMS");
         Key(controlsX + 4 * column, 735, "CTRL+S", "SAVE PNG");
+        Key(controlsX + 5 * column, 735, "F1", "DIP SWITCHES");
         Key(controlsX, 763, "ARROWS", "MOVE");
         Key(controlsX + column, 763, "C", "COIN");
         Key(controlsX + 2 * column, 763, "1 / 2", "START");
@@ -420,23 +438,27 @@ internal sealed unsafe class Sdl : IDisposable
         Text(x + width + 9, y + 5, action, 0xcfc5dd);
     }
 
-    private void Text(float x, float y, string text, uint rgb, float scale = 1)
+    private void Text(float x, float y, string text, uint rgb, float scale = 1, nint target = 0)
     {
-        Colour(rgb);
-        if (scale != 1) SDL_SetRenderScale(renderer, scale, scale);
-        SDL_RenderDebugText(renderer, x / scale, y / scale, text);
-        if (scale != 1) SDL_SetRenderScale(renderer, 1, 1);
+        if (target == 0) target = renderer;
+        Colour(target, rgb);
+        if (scale != 1) SDL_SetRenderScale(target, scale, scale);
+        SDL_RenderDebugText(target, x / scale, y / scale, text);
+        if (scale != 1) SDL_SetRenderScale(target, 1, 1);
     }
 
-    private void Fill(float x, float y, float w, float h, uint color)
+    private void Fill(float x, float y, float w, float h, uint color, nint target = 0)
     {
-        Colour(color);
+        if (target == 0) target = renderer;
+        Colour(target, color);
         var rect = new Rect(x, y, w, h);
-        SDL_RenderFillRect(renderer, &rect);
+        SDL_RenderFillRect(target, &rect);
     }
 
-    private void Colour(uint rgb) =>
-        SDL_SetRenderDrawColor(renderer, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+    private void Colour(uint rgb) => Colour(renderer, rgb);
+
+    private static void Colour(nint target, uint rgb) =>
+        SDL_SetRenderDrawColor(target, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
 
     private void ClearBanners()
     {
@@ -461,6 +483,7 @@ internal sealed unsafe class Sdl : IDisposable
 
     public void Dispose()
     {
+        CloseDipSwitches();
         ClearBanners();
         CloseJoystick();
         if (audio != 0) SDL_DestroyAudioStream(audio);
@@ -492,7 +515,7 @@ internal sealed unsafe class Sdl : IDisposable
         nint window, [MarshalAs(UnmanagedType.LPUTF8Str)] string title);
     [DllImport(Library)] private static extern void SDL_DestroyWindow(nint window);
     [DllImport(Library)] private static extern void SDL_DestroyRenderer(nint renderer);
-    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_PollEvent(void* data);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_PollEvent(SdlEvent* data);
     [DllImport(Library)] private static extern byte* SDL_GetKeyboardState(out int count);
     [DllImport(Library)] private static extern uint* SDL_GetJoysticks(out int count);
     [DllImport(Library)] private static extern void SDL_free(void* memory);

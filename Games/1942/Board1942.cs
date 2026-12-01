@@ -18,6 +18,10 @@ internal sealed partial class Board1942 : IGameBoard, IZ80Bus
     private byte irqVector;
     private Controls controls;
 
+    private uint dipSettings = Game.DefaultDips;
+
+    public void SetDips(uint settings) => dipSettings = settings;
+
     public uint[] Pixels { get; } = new uint[256 * 224];
     public ReadOnlySpan<short> Audio => samples.AsSpan(0, sampleCount);
     public IHighScoreBoard HighScores => highScores;
@@ -47,15 +51,19 @@ internal sealed partial class Board1942 : IGameBoard, IZ80Bus
 
     private int Input(Controls key, int bit) => (controls & key) == 0 ? 0 : bit;
 
+    private byte PlayerInputs() => (byte)(0xff ^ Input(Controls.Right, 1) ^ Input(Controls.Left, 2) ^
+        Input(Controls.Down, 4) ^ Input(Controls.Up, 8) ^ Input(Controls.Fire, 16) ^ Input(Controls.Fire2, 32));
+
     public byte ReadMemory(ushort a) => a switch
     {
         < 0x8000 => program[a],
         < 0xa000 when bank == 1 => program[0x14000 + (a & 0x1fff)],
         < 0xc000 when bank == 0 || bank == 2 => program[0x10000 + bank * 0x4000 + (a & 0x3fff)],
         0xc000 => (byte)(0xff ^ Input(Controls.Start1, 1) ^ Input(Controls.Start2, 2) ^ Input(Controls.Coin, 0x80)),
-        0xc001 => (byte)(0xff ^ Input(Controls.Right, 1) ^ Input(Controls.Left, 2) ^ Input(Controls.Down, 4) ^
-            Input(Controls.Up, 8) ^ Input(Controls.Fire, 16) ^ Input(Controls.Fire2, 32)),
-        0xc003 => 0xf7,
+        0xc001 => PlayerInputs(),
+        0xc002 => (dipSettings & 8) != 0 ? PlayerInputs() : (byte)0xff,
+        0xc003 => (byte)dipSettings,
+        0xc004 => (byte)(dipSettings >> 8),
         >= 0xd000 and < 0xd800 => characters[a & 0x7ff],
         >= 0xd800 and < 0xdc00 => tiles[a & 0x3ff],
         >= 0xe000 and < 0xf000 => ram[a & 0xfff],

@@ -18,6 +18,10 @@ internal sealed partial class DonkeyKongBoard : IGameBoard, IZ80Bus
     private byte dmaMode, dmaStatus;
     private Controls controls;
 
+    private uint dipSettings = Game.DefaultDips;
+
+    public void SetDips(uint settings) => dipSettings = settings;
+
     public uint[] Pixels { get; } = new uint[256 * 224];
     public ReadOnlySpan<short> Audio => samples;
     public IHighScoreBoard HighScores => highScores;
@@ -53,14 +57,16 @@ internal sealed partial class DonkeyKongBoard : IGameBoard, IZ80Bus
             >= 0x7000 and < 0x7400 => spriteRam[a & 0x3ff],
             >= 0x7400 and < 0x7800 => video[a & 0x3ff],
             >= 0x7800 and < 0x7810 => ReadDma(a & 15),
-            0x7c00 => (byte)(Input(Controls.Right, 1) | Input(Controls.Left, 2) |
-                Input(Controls.Up, 4) | Input(Controls.Down, 8) | Input(Controls.Fire, 0x10)),
-            0x7c80 => 0,
+            0x7c00 => PlayerInputs(),
+            0x7c80 => (dipSettings & 0x80) == 0 ? PlayerInputs() : (byte)0,
             0x7d00 => ReadSystem(),
-            0x7d80 => 0x80,
+            0x7d80 => (byte)dipSettings,
             _ => 0xff
         };
     }
+
+    private byte PlayerInputs() => (byte)(Input(Controls.Right, 1) | Input(Controls.Left, 2) |
+        Input(Controls.Up, 4) | Input(Controls.Down, 8) | Input(Controls.Fire, 0x10));
 
     private byte ReadSystem()
     {

@@ -21,6 +21,10 @@ internal sealed partial class SpaceInvadersBoard : IGameBoard, IZ80Bus, IHighSco
     private byte[]? highScores;
     private bool highScoresReady;
 
+    private uint dipSettings = Game.DefaultDips;
+
+    public void SetDips(uint settings) => dipSettings = settings;
+
     public uint[] Pixels { get; } = new uint[Width * Height];
     public ReadOnlySpan<short> Audio => samples.AsSpan(0, audioLength);
     public int HighScoreLayoutVersion => 1;
@@ -62,7 +66,7 @@ internal sealed partial class SpaceInvadersBoard : IGameBoard, IZ80Bus, IHighSco
     {
         0 or 4 => 0x0e,
         1 or 5 => port1,
-        2 => port2,
+        2 => (byte)(port2 | dipSettings),
         3 or 7 => (byte)(shiftData >> (8 - shiftCount)),
         _ => 0xff
     };

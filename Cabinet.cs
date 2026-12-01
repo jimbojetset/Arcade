@@ -26,13 +26,18 @@ internal interface IGameBoard
     uint[] Pixels { get; }
     ReadOnlySpan<short> Audio { get; }
     IHighScoreBoard? HighScores => this as IHighScoreBoard;
+    void SetDips(uint settings);
     void RunFrame(Controls controls);
 }
 
 internal sealed record GameDefinition(
     string Id, string Title, string Revision, int Width, int Height, int Rotation,
     double FrameRate, RomChip[] Chips, Func<IReadOnlyDictionary<string, byte[]>, IGameBoard> Boot,
-    string? Backdrop = null);
+    string? Backdrop = null)
+{
+    public uint DefaultDips { get; init; }
+    public DipSwitch[] DipSwitches { get; init; } = [];
+}
 
 internal static class Cabinet
 {
@@ -123,11 +128,23 @@ internal static class Cabinet
         int selected = 0;
         uint previous = 0;
         IGameBoard? board = null;
+        IReadOnlyDictionary<string, byte[]>? gameRoms = null;
+        uint dipSettings = 0;
         HighScoreSave? highScores = null;
         bool paused = false, showScanlines = true;
         string? message = null;
         var clock = Stopwatch.StartNew();
         double nextFrame = 0;
+
+        void StartBoard(GameDefinition game, IReadOnlyDictionary<string, byte[]> regions)
+        {
+            highScores?.Flush();
+            board = game.Boot(regions);
+            board.SetDips(dipSettings);
+            highScores = board.HighScores is { } scores ? new HighScoreSave(game, scores) : null;
+            paused = false;
+            nextFrame = clock.Elapsed.TotalSeconds;
+        }
 
         for (int frame = 0; frameLimit == 0 || frame < frameLimit; frame++)
         {
@@ -160,11 +177,10 @@ internal static class Cabinet
                     GameDefinition game = Games[selected];
                     try
                     {
-                        board = game.Boot(RomFiles.Load(roms, game));
+                        gameRoms = RomFiles.Load(roms, game);
+                        dipSettings = game.DefaultDips;
                         sdl.SetGame(game);
-                        if (board.HighScores is { } scoreBoard)
-                            highScores = new HighScoreSave(game, scoreBoard);
-                        nextFrame = clock.Elapsed.TotalSeconds;
+                        StartBoard(game, gameRoms);
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
@@ -178,12 +194,29 @@ internal static class Cabinet
                 highScores?.Flush();
                 highScores = null;
                 board = null;
+                gameRoms = null;
                 paused = false;
+                sdl.CloseDipSwitches();
                 sdl.ClearAudio();
                 sdl.SetGame(null);
                 nextFrame = clock.Elapsed.TotalSeconds;
             }
-            else if (Pressed(Sdl.Pause))
+            else if (sdl.DipSwitchAction)
+            {
+                GameDefinition game = Games[selected];
+                if (sdl.DipSwitchesOpen)
+                {
+                    dipSettings = sdl.DipSettings;
+                    sdl.CloseDipSwitches();
+                    StartBoard(game, gameRoms!);
+                }
+                else
+                {
+                    sdl.OpenDipSwitches(game, dipSettings);
+                    sdl.ClearAudio();
+                }
+            }
+            else if (!sdl.DipSwitchesOpen && Pressed(Sdl.Pause))
             {
                 paused = !paused;
                 if (paused) sdl.ClearAudio();
@@ -194,7 +227,8 @@ internal static class Cabinet
                 sdl.DrawMenu(Games, status, selected, message);
             else
             {
-                if (!paused)
+                bool gamePaused = paused || sdl.DipSwitchesOpen;
+                if (!gamePaused)
                 {
                     Controls input = (Controls)(keys & 0x1ff) | sdl.JoystickControls();
                     if (board is SpaceInvadersBoard)
@@ -202,9 +236,10 @@ internal static class Cabinet
                     board.RunFrame(input);
                     highScores?.Update();
                 }
-                sdl.DrawGame(Games[selected], board.Pixels, paused, screenshot: Pressed(Sdl.Screenshot),
+                sdl.DrawGame(Games[selected], board.Pixels, gamePaused, screenshot: Pressed(Sdl.Screenshot),
                     showScanlines: showScanlines);
-                if (!paused)
+                sdl.DrawDipSwitches();
+                if (!gamePaused)
                     sdl.PlayAudio(board.Audio);
             }
 

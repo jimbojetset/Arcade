@@ -10,5 +10,14 @@ internal sealed partial class SpaceInvadersBoard
             new("invaders.f", 0x0800, "537aef03468f63c5b9e11dd61e253f7ae17d9743", "maincpu", 0x1000),
             new("invaders.e", 0x0800, "1d6ca0c99f9df71e2990b610deb9d7da0125e2d8", "maincpu", 0x1800)
         ],
-        roms => new SpaceInvadersBoard(roms["maincpu"]), "Games/SpaceInvaders/Cabinet.png");
+        roms => new SpaceInvadersBoard(roms["maincpu"]), "Games/SpaceInvaders/Cabinet.png")
+    {
+        DefaultDips = 0,
+        DipSwitches =
+        [
+            new("Lives", 0x03, [(0, "3"), (1, "4"), (2, "5"), (3, "6")]),
+            new("Bonus Life", 0x08, [(0x08, "1000"), (0, "1500")]),
+            DipSwitch.Toggle("Display Coinage", 0x80, activeLow: true),
+        ]
+    };
 }

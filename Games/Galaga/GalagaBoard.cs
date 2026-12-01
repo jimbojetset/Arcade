@@ -21,6 +21,15 @@ internal sealed partial class GalagaBoard : IGameBoard
     private int watchdog, starGenerator = 0x7fff;
     private long frameTime, nextIoPulse = long.MaxValue;
 
+    private uint dipSettings = Game.DefaultDips;
+
+    public void SetDips(uint settings)
+    {
+        dipSettings = settings;
+        io.ServiceMode = (settings & 0x800000) == 0;
+        io.Cocktail = (settings & 0x8000) == 0;
+    }
+
     public uint[] Pixels { get; } = new uint[Width * Height];
     public ReadOnlySpan<short> Audio => samples;
     public IHighScoreBoard HighScores => highScores;
@@ -53,7 +62,7 @@ internal sealed partial class GalagaBoard : IGameBoard
     {
         return address switch
         {
-            >= 0x6800 and <= 0x6807 => (byte)((0x97 >> (address & 7) & 1) | ((0xf7 >> (address & 7) & 1) << 1)),
+            >= 0x6800 and <= 0x6807 => (byte)((dipSettings >> (address & 7) & 1) | (dipSettings >> ((address & 7) + 7) & 2)),
             >= 0x7000 and <= 0x70ff => (ioControl & 0x10) == 0 ? (byte)0
                 : (ioControl & 1) != 0 ? io.Read51() : (byte)0xff,
             0x7100 => ioControl,
@@ -233,7 +242,7 @@ internal sealed partial class GalagaBoard : IGameBoard
             for (int y = 0; y < 8; y++)
             for (int x = 0; x < 8; x++)
             {
-                int sx = flip ? 7 - x : x;
+                int sx = flip ? x ^ 3 : x;
                 int address = code * 16 + (sx < 4 ? 8 : 0) + y;
                 int entry = prom[0x20 + colour + Pixel(characterRom[address], sx)] & 15;
                 if (entry == 15) continue;

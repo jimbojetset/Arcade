@@ -19,6 +19,10 @@ internal sealed partial class GalaxianBoard : IGameBoard, IZ80Bus
     private bool nmi, stars, flipX, flipY;
     private Controls controls;
 
+    private uint dipSettings = Game.DefaultDips;
+
+    public void SetDips(uint settings) => dipSettings = settings;
+
     public uint[] Pixels { get; } = new uint[Width * Height];
     public ReadOnlySpan<short> Audio => samples;
     public IHighScoreBoard HighScores => highScores;
@@ -57,14 +61,16 @@ internal sealed partial class GalaxianBoard : IGameBoard, IZ80Bus
             0x4000 => work[a & 0x3ff],
             0x5000 => video[a & 0x3ff],
             0x5800 => objects[a & 0xff],
-            0x6000 => (byte)(Input(Controls.Coin, 1) | Input(Controls.Left, 4) |
-                Input(Controls.Right, 8) | Input(Controls.Fire, 16)),
-            0x6800 => (byte)(Input(Controls.Start1, 1) | Input(Controls.Start2, 2)),
-            0x7000 => 4,
+            0x6000 => (byte)((byte)dipSettings | Input(Controls.Coin, 1) | PlayerInputs()),
+            0x6800 => (byte)((byte)(dipSettings >> 8) | Input(Controls.Start1, 1) | Input(Controls.Start2, 2) |
+                ((dipSettings & 0x20) != 0 ? PlayerInputs() : 0)),
+            0x7000 => (byte)(dipSettings >> 16),
             0x7800 => ClearWatchdog(),
             _ => 0xff
         };
     }
+
+    private int PlayerInputs() => Input(Controls.Left, 4) | Input(Controls.Right, 8) | Input(Controls.Fire, 16);
 
     private byte ClearWatchdog() { watchdog = 0; return 0xff; }
 
