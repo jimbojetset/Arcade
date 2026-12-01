@@ -4,7 +4,7 @@ using Arcade.SpaceInvaders;
 namespace Arcade;
 
 [Flags]
-internal enum Controls
+internal enum Controls : uint
 {
     None = 0,
     Up = 1,
@@ -18,7 +18,21 @@ internal enum Controls
     Coin = 256,
     InvadersEgg1 = 1 << 12,
     InvadersEgg2 = 1 << 13,
-    InvadersTilt = 1 << 14
+    InvadersTilt = 1 << 14,
+    AimUp = 1 << 18,
+    AimDown = 1 << 19,
+    AimLeft = 1 << 20,
+    AimRight = 1 << 21,
+    Player2Up = 1u << 22,
+    Player2Down = 1u << 23,
+    Player2Left = 1u << 24,
+    Player2Right = 1u << 25,
+    Player2Fire = 1u << 26,
+    Player2Fire2 = 1u << 27,
+    RotateLeft = 1u << 28,
+    RotateRight = 1u << 29,
+    Player2RotateLeft = 1u << 30,
+    Player2RotateRight = 1u << 31
 }
 
 internal interface IGameBoard
@@ -50,7 +64,15 @@ internal static class Cabinet
         Frogger.FroggerBoard.Game,
         DonkeyKong.DonkeyKongBoard.Game,
         Galaga.GalagaBoard.Game,
-        Capcom1942.Board1942.Game
+        Zaxxon.ZaxxonBoard.Game,
+        MsPacMan.MsPacManBoard.Game,
+        DigDug.DigDugBoard.Game,
+        DonkeyKongJr.DonkeyKongJrBoard.Game,
+        KarateChamp.KarateChampBoard.Game,
+        Capcom1942.Board1942.Game,
+        IkariWarriors.IkariWarriorsBoard.Game,
+        Arkanoid.ArkanoidBoard.Game,
+        BubbleBobble.BubbleBobbleBoard.Game
     ];
 
     public static int Start(string[] args)
@@ -162,9 +184,10 @@ internal static class Cabinet
             {
                 if (Pressed(Sdl.Escape))
                     return;
-                if (Pressed(Sdl.Up) || Pressed(Sdl.Down))
+                int nextSelection = MoveMenuSelection(selected, Games.Length, pressed);
+                if (selected != nextSelection)
                 {
-                    selected = (selected + (Pressed(Sdl.Up) ? Games.Length - 1 : 1)) % Games.Length;
+                    selected = nextSelection;
                     message = null;
                 }
                 if (Pressed(Sdl.Refresh))
@@ -233,6 +256,12 @@ internal static class Cabinet
                     Controls input = (Controls)(keys & 0x1ff) | sdl.JoystickControls();
                     if (board is SpaceInvadersBoard)
                         input |= (Controls)keys & (Controls.InvadersEgg1 | Controls.InvadersEgg2 | Controls.InvadersTilt);
+                    if (board is KarateChamp.KarateChampBoard)
+                        input |= sdl.SecondStick(keys);
+                    if (board is IkariWarriors.IkariWarriorsBoard)
+                        input |= sdl.CoopKeys(keys, rotary: true);
+                    else if (board is BubbleBobble.BubbleBobbleBoard)
+                        input |= sdl.CoopKeys(keys, rotary: false);
                     board.RunFrame(input);
                     highScores?.Update();
                 }
@@ -252,6 +281,21 @@ internal static class Cabinet
                 Thread.Sleep(TimeSpan.FromSeconds(nextFrame - now));
         }
         highScores?.Flush();
+    }
+
+    internal static int MoveMenuSelection(int selected, int count, uint pressed)
+    {
+        const int columns = MenuBanners.Columns;
+        int column = selected % columns;
+        if ((pressed & (1u << Sdl.Up)) != 0)
+            return selected >= columns ? selected - columns : column + (count - 1 - column) / columns * columns;
+        if ((pressed & (1u << Sdl.Down)) != 0)
+            return selected + columns < count ? selected + columns : column;
+        if ((pressed & (1u << Sdl.Left)) != 0 && column > 0)
+            return selected - 1;
+        if ((pressed & (1u << Sdl.Right)) != 0 && column + 1 < columns && selected + 1 < count)
+            return selected + 1;
+        return selected;
     }
 
     private static string DefaultRomRoot()
