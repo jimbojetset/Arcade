@@ -18,10 +18,12 @@ internal static class MenuBanners
         "mspacman" => 0xf58fce,
         "digdug" => 0x75d7ff,
         "dkongjr" => 0xffa346,
-        "kchamp" => 0xf65a53,
-        "ikari" => 0xa9c86b,
+        "bombjack" => 0xff5579,
+        "commando" => 0xd7be54,
         "arkanoid" => 0x83d7fb,
-        "bublbobl" => 0x76d987,
+        "mooncrst" => 0xffc64e,
+        "falconz" => 0x90e886,
+        "gunsmoke" => 0xe9904f,
         _ => 0xffdc86
     };
 }

@@ -5,16 +5,17 @@ namespace Arcade;
 
 internal sealed unsafe partial class Sdl : IDisposable
 {
-    public const int Up = 0, Down = 1, Enter = 9, Escape = 10, Refresh = 11, Pause = 15, Screenshot = 16, ToggleScanlines = 17;
+    public const int Up = 0, Down = 1, Left = 2, Right = 3, Enter = 9, Escape = 10, Refresh = 11, Pause = 15, Screenshot = 16, ToggleScanlines = 17;
     private const string Library = "SDL3", CabinetTitle = "Arcade";
+    private const ulong WindowFullscreen = 0x1, WindowBorderless = 0x10, WindowResizable = 0x20;
     private const int MenuWidth = 880, MenuHeight = 808;
-    private const int KeyS = 22, KeyF1 = 58, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
+    private const int KeyC = 6, KeyS = 22, KeyF1 = 58, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
     private const uint Argb8888 = 0x16362004;
     private const uint AlphaBlend = 1;
     private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
     private const uint WindowClose = 0x210, KeyDownEvent = 0x300, MouseDownEvent = 0x401;
     private const int StickDeadZone = 10000;
-    private static readonly int[] Scancodes = [82, 81, 80, 79, 29, 27, 30, 31, 6, 40, 41, 62, 18, 19, 23];
+    private static readonly int[] Scancodes = [82, 81, 80, 79, 29, 27, 30, 31, 34, 40, 41, 62, 18, 19, 23];
     private nint window, renderer, texture, backdrop, audio;
     private readonly uint windowId;
     private nint joystick, gamepad;
@@ -47,7 +48,8 @@ internal sealed unsafe partial class Sdl : IDisposable
     {
         if (!SDL_Init(0x20))
             throw Error("SDL video");
-        if (!SDL_CreateWindowAndRenderer(CabinetTitle, MenuWidth, MenuHeight, 0x20, out window, out renderer))
+        if (!SDL_CreateWindowAndRenderer(CabinetTitle, MenuWidth, MenuHeight,
+            WindowFullscreen | WindowBorderless | WindowResizable, out window, out renderer))
         {
             var error = Error("SDL window");
             Dispose();
@@ -122,6 +124,8 @@ internal sealed unsafe partial class Sdl : IDisposable
             keys |= 1u << Screenshot;
         if (KeyDown(KeyF6))
             keys |= 1u << ToggleScanlines;
+        if (KeyDown(KeyC))
+            keys |= (uint)Controls.Fire3;
         return keys;
     }
 
@@ -139,6 +143,7 @@ internal sealed unsafe partial class Sdl : IDisposable
             if (SDL_GetGamepadButton(gamepad, GamepadButton.DPadRight)) controls |= Controls.Right;
             if (SDL_GetGamepadButton(gamepad, GamepadButton.South)) controls |= Controls.Fire;
             if (SDL_GetGamepadButton(gamepad, GamepadButton.East)) controls |= Controls.Fire2;
+            if (SDL_GetGamepadButton(gamepad, GamepadButton.West)) controls |= Controls.Fire3;
             return controls;
         }
 
@@ -152,6 +157,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         if ((hat & 0x02) != 0) input |= Controls.Right;
         if (joystickButtons > 0 && SDL_GetJoystickButton(joystick, 0)) input |= Controls.Fire;
         if (joystickButtons > 1 && SDL_GetJoystickButton(joystick, 1)) input |= Controls.Fire2;
+        if (joystickButtons > 2 && SDL_GetJoystickButton(joystick, 2)) input |= Controls.Fire3;
         return input;
     }
 
@@ -274,7 +280,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (!SDL_RenderTextureRotated(renderer, texture, 0, &rect, game.Rotation, &origin, 0))
             throw Error("SDL draw");
         if (showScanlines && scale >= 2)
-            DrawScanlines(screen, game.Height, sideways);
+            DrawScanlines(screen, 576, sideways);
         if (screenshot)
             SaveScreenshot(game.Id, screen);
         if (paused)
@@ -333,7 +339,7 @@ internal sealed unsafe partial class Sdl : IDisposable
             throw Error("SDL scanline blending");
         try
         {
-            if (!SDL_SetRenderDrawColor(renderer, 0, 0, 0, 90) ||
+            if (!SDL_SetRenderDrawColor(renderer, 0, 0, 0, 20) ||
                 !SDL_RenderFillRects(renderer, lines, count))
                 throw Error("SDL scanlines");
         }
@@ -373,11 +379,14 @@ internal sealed unsafe partial class Sdl : IDisposable
         SDL_RenderClear(renderer);
 
         const int width = MenuBanners.Width, height = MenuBanners.Height;
-        const int x = (MenuWidth - width) / 2;
+        const int gap = 32, gridTop = 16, rowStride = height + 8;
+        const int gridWidth = MenuBanners.Columns * width + (MenuBanners.Columns - 1) * gap;
+        const int gridLeft = (MenuWidth - gridWidth) / 2;
 
         for (int i = 0; i < games.Length; i++)
         {
-            int y = 25 + i * (height + 8);
+            int x = gridLeft + i % MenuBanners.Columns * (width + gap);
+            int y = gridTop + i / MenuBanners.Columns * rowStride;
             uint accent = MenuBanners.Accent(games[i].Id);
             if (i == selected)
             {
@@ -395,47 +404,25 @@ internal sealed unsafe partial class Sdl : IDisposable
             else
             {
                 Fill(x, y, width, height, 0x1c1928);
-                Text(x + 28, y + 29, games[i].Title.ToUpperInvariant(), accent, 2.5f);
+                Text(x + 20, y + (status[i].Ready ? 29 : 18), games[i].Title.ToUpperInvariant(), accent, 2.5f);
             }
             if (!status[i].Ready)
             {
-                Fill(x + width - 198, y + 29, 186, 20, 0x1c1928);
-                Text(x + width - 190, y + 35, status[i].Label.ToUpperInvariant(), 0xeab89a);
+                Fill(x + width - 154, y + 54, 144, 17, 0x1c1928);
+                Text(x + width - 146, y + 58, status[i].Label.ToUpperInvariant(), 0xeab89a);
             }
             Fill(x, y, 4, height, i == selected ? 0xffdc86 : accent);
         }
-        const int controlsWidth = 816, controlsX = (MenuWidth - controlsWidth) / 2;
         if (!status[selected].Ready)
         {
             string detail = message ?? status[selected].Detail;
-            const int maxChars = controlsWidth / 8;
-            Text(controlsX, 710, detail.Length > maxChars ? detail[..(maxChars - 3)] + "..." : detail, 0xeab89a);
+            const int maxChars = gridWidth / 8;
+            int rows = (games.Length + MenuBanners.Columns - 1) / MenuBanners.Columns;
+            Text(gridLeft, gridTop + rows * rowStride,
+                detail.Length > maxChars ? detail[..(maxChars - 3)] + "..." : detail, 0xeab89a);
         }
 
-        const int column = controlsWidth / 6;
-        Fill(controlsX, 725, controlsWidth, 1, 0x50455e);
-        Key(controlsX, 735, "UP/DOWN", "SELECT");
-        Key(controlsX + column, 735, "RETURN", "PLAY");
-        Key(controlsX + 2 * column, 735, "ESC", "BACK");
-        Key(controlsX + 3 * column, 735, "F5", "RESCAN ROMS");
-        Key(controlsX + 4 * column, 735, "CTRL+S", "SAVE PNG");
-        Key(controlsX + 5 * column, 735, "F1", "DIP SWITCHES");
-        Key(controlsX, 763, "ARROWS", "MOVE");
-        Key(controlsX + column, 763, "C", "COIN");
-        Key(controlsX + 2 * column, 763, "1 / 2", "START");
-        Key(controlsX + 3 * column, 763, "Z / X", "FIRE");
-        Key(controlsX + 4 * column, 763, "CTRL+P", "PAUSE");
-        Key(controlsX + 5 * column, 763, "F6", "SCANLINES");
         SDL_RenderPresent(renderer);
-    }
-
-    private void Key(float x, float y, string key, string action)
-    {
-        int width = key.Length * 8 + 14;
-        Fill(x, y, width, 19, 0x35283b);
-        Fill(x, y + 18, width, 1, 0x74545f);
-        Text(x + 7, y + 5, key, 0xffe8b1);
-        Text(x + width + 9, y + 5, action, 0xcfc5dd);
     }
 
     private void Text(float x, float y, string text, uint rgb, float scale = 1, nint target = 0)
@@ -498,7 +485,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     private static InvalidOperationException Error(string operation) =>
         new($"{operation}: {Marshal.PtrToStringUTF8(SDL_GetError())}");
 
-    private enum GamepadButton { South = 0, East, DPadUp = 11, DPadDown, DPadLeft, DPadRight }
+    private enum GamepadButton { South = 0, East, West, DPadUp = 11, DPadDown, DPadLeft, DPadRight }
 
     [StructLayout(LayoutKind.Sequential)] private readonly record struct Rect(float X, float Y, float W, float H);
     [StructLayout(LayoutKind.Sequential)] private readonly record struct PixelRect(int X, int Y, int W, int H);

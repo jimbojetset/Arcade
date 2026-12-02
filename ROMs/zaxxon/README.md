@@ -24,6 +24,8 @@ Place the files below directly in `ROMs/zaxxon/` or in `ROMs/zaxxon/zaxxon.zip`.
 | `mro16.u76` or `zaxxon.u98` | 256 | `6cc6695b` |
 | `zaxxon.u72` | 256 | `deaa21f7` |
 
-Sound uses optional PCM WAV recordings. Place `00.wav`, `01.wav`, `02.wav`, `03.wav`, `04.wav`, `05.wav`, `08.wav`, `10.wav`, `11.wav`, `20.wav`, `21.wav`, and `23.wav` in `ROMs/zaxxon/samples/`.
+Zaxxon models the shared noise generator, timer oscillators and filters of the 834-0214 sound circuit. PCM WAV recordings can replace the synthesized effects. Place `00.wav`, `01.wav`, `02.wav`, `03.wav`, `04.wav`, `05.wav`, `08.wav`, `10.wav`, `11.wav`, `20.wav`, `21.wav`, and `23.wav` in `ROMs/zaxxon/samples/`.
+
+[Sega sound schematics, sheets 11 and 12](https://arcarc.xmission.com/PDF_Arcade_Manuals_and_Schematics/Zaxxon_Manual_(420-0724).pdf#page=123)
 
 [MAME board reference](https://github.com/mamedev/mame/blob/master/src/mame/sega/zaxxon.cpp)

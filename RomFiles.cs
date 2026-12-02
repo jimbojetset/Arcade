@@ -3,7 +3,8 @@ using System.Security.Cryptography;
 
 namespace Arcade;
 
-internal sealed record RomChip(string Name, int Length, string Sha1, string Region, int Offset, bool Required = true);
+internal sealed record RomChip(string Name, int Length, string Sha1, string Region, int Offset, bool Required = true,
+    string? AlternateName = null);
 
 internal readonly record struct RomStatus(bool Ready, string Label, string Detail);
 
@@ -13,7 +14,7 @@ internal static class RomFiles
     {
         try
         {
-            _ = Load(root, game);
+            _ = Load(root, game, includeSamples: false);
             return new(true, "Ready", game.Revision);
         }
         catch (FileNotFoundException ex)
@@ -30,10 +31,16 @@ internal static class RomFiles
         }
     }
 
-    public static IReadOnlyDictionary<string, byte[]> Load(string root, GameDefinition game)
+    public static IReadOnlyDictionary<string, byte[]> Load(string root, GameDefinition game, bool includeSamples = true)
     {
         string folder = Path.Combine(root, game.Id);
         string archivePath = Path.Combine(folder, game.Id + ".zip");
+        if (game.Id == "digdug" && !File.Exists(archivePath) && !File.Exists(Path.Combine(folder, "dd1a.1")))
+        {
+            string alternate = Path.Combine(root, "digdug1");
+            if (File.Exists(Path.Combine(alternate, "dd1a.1")))
+                folder = alternate;
+        }
         var regions = game.Chips.GroupBy(x => x.Region).ToDictionary(
             group => group.Key, group => new byte[group.Max(x => x.Offset + x.Length)]);
         using ZipArchive? zip = File.Exists(archivePath) ? OpenArchive(archivePath, game.Id) : null;
@@ -43,8 +50,11 @@ internal static class RomFiles
         foreach (var chip in game.Chips)
         {
             string path = Path.Combine(folder, chip.Name);
+            if (!File.Exists(path) && chip.AlternateName is { } name)
+                path = Path.Combine(folder, name);
             ZipArchiveEntry? entry = zip?.Entries.FirstOrDefault(
-                entry => entry.Name.Equals(chip.Name, StringComparison.OrdinalIgnoreCase));
+                entry => entry.Name.Equals(chip.Name, StringComparison.OrdinalIgnoreCase))
+                ?? zip?.Entries.FirstOrDefault(entry => entry.Name.Equals(chip.AlternateName, StringComparison.OrdinalIgnoreCase));
             Span<byte> destination = regions[chip.Region].AsSpan(chip.Offset, chip.Length);
             try
             {
@@ -70,6 +80,8 @@ internal static class RomFiles
             if (!Convert.ToHexString(SHA1.HashData(destination)).Equals(chip.Sha1, StringComparison.OrdinalIgnoreCase))
                 throw new IOException($"Checksum mismatch for {chip.Name}. Expected {game.Revision}.");
         }
+        if (game.Id == "zaxxon" && includeSamples)
+            Zaxxon.ZaxxonBoard.ReadSoundSamples(folder, regions);
         return regions;
     }
 

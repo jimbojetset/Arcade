@@ -16,23 +16,10 @@ internal enum Controls : uint
     Start1 = 64,
     Start2 = 128,
     Coin = 256,
+    Fire3 = 1 << 18,
     InvadersEgg1 = 1 << 12,
     InvadersEgg2 = 1 << 13,
-    InvadersTilt = 1 << 14,
-    AimUp = 1 << 18,
-    AimDown = 1 << 19,
-    AimLeft = 1 << 20,
-    AimRight = 1 << 21,
-    Player2Up = 1u << 22,
-    Player2Down = 1u << 23,
-    Player2Left = 1u << 24,
-    Player2Right = 1u << 25,
-    Player2Fire = 1u << 26,
-    Player2Fire2 = 1u << 27,
-    RotateLeft = 1u << 28,
-    RotateRight = 1u << 29,
-    Player2RotateLeft = 1u << 30,
-    Player2RotateRight = 1u << 31
+    InvadersTilt = 1 << 14
 }
 
 internal interface IGameBoard
@@ -60,6 +47,8 @@ internal static class Cabinet
         SpaceInvadersBoard.Game,
         Galaxian.GalaxianBoard.Game,
         PacMan.PacManBoard.Game,
+        MoonCresta.MoonCrestaBoard.Game,
+        Phoenix.PhoenixBoard.Game,
         Scramble.ScrambleBoard.Game,
         Frogger.FroggerBoard.Game,
         DonkeyKong.DonkeyKongBoard.Game,
@@ -68,11 +57,11 @@ internal static class Cabinet
         MsPacMan.MsPacManBoard.Game,
         DigDug.DigDugBoard.Game,
         DonkeyKongJr.DonkeyKongJrBoard.Game,
-        KarateChamp.KarateChampBoard.Game,
+        BombJack.BombJackBoard.Game,
         Capcom1942.Board1942.Game,
-        IkariWarriors.IkariWarriorsBoard.Game,
-        Arkanoid.ArkanoidBoard.Game,
-        BubbleBobble.BubbleBobbleBoard.Game
+        Commando.CommandoBoard.Game,
+        GunSmoke.GunSmokeBoard.Game,
+        Arkanoid.ArkanoidBoard.Game
     ];
 
     public static int Start(string[] args)
@@ -173,8 +162,9 @@ internal static class Cabinet
             if (!sdl.PumpEvents())
                 break;
             uint keys = sdl.Keys();
-            uint pressed = keys & ~previous;
-            previous = keys;
+            uint buttons = keys | (uint)sdl.JoystickControls();
+            uint pressed = buttons & ~previous;
+            previous = buttons;
             bool Pressed(int bit) => (pressed & (1u << bit)) != 0;
 
             if (Pressed(Sdl.ToggleScanlines))
@@ -195,7 +185,7 @@ internal static class Cabinet
                     status = Games.Select(game => RomFiles.Check(roms, game)).ToArray();
                     message = null;
                 }
-                if (Pressed(Sdl.Enter))
+                if ((pressed & ((1u << Sdl.Enter) | (uint)Controls.Fire)) != 0)
                 {
                     GameDefinition game = Games[selected];
                     try
@@ -253,15 +243,9 @@ internal static class Cabinet
                 bool gamePaused = paused || sdl.DipSwitchesOpen;
                 if (!gamePaused)
                 {
-                    Controls input = (Controls)(keys & 0x1ff) | sdl.JoystickControls();
+                    Controls input = (Controls)(buttons & (0x1ff | (uint)Controls.Fire3));
                     if (board is SpaceInvadersBoard)
                         input |= (Controls)keys & (Controls.InvadersEgg1 | Controls.InvadersEgg2 | Controls.InvadersTilt);
-                    if (board is KarateChamp.KarateChampBoard)
-                        input |= sdl.SecondStick(keys);
-                    if (board is IkariWarriors.IkariWarriorsBoard)
-                        input |= sdl.CoopKeys(keys, rotary: true);
-                    else if (board is BubbleBobble.BubbleBobbleBoard)
-                        input |= sdl.CoopKeys(keys, rotary: false);
                     board.RunFrame(input);
                     highScores?.Update();
                 }

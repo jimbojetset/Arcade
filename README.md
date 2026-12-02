@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for eight arcade games, built with .NET 10 and SDL 3 around a shared Z80 core.
+Arcade is a desktop emulator for 18 arcade games, built with .NET 10 and SDL 3 around a shared Z80 core.
 
 ## Getting started
 
@@ -12,14 +12,21 @@ If Arcade cannot find SDL, set `ARCADE_SDL3` to the full path to the SDL library
 
 ## Games
 
-- [Space Invaders](ROMs/invaders/README.md)
-- [Galaxian](ROMs/galaxian/README.md)
-- [Pac-Man](ROMs/pacman/README.md)
-- [Scramble](ROMs/scramble/README.md)
-- [Frogger](ROMs/frogger/README.md)
-- [Donkey Kong](ROMs/dkong/README.md)
-- [Galaga](ROMs/galaga/README.md)
-- [1942](ROMs/1942/README.md)
+The menu reads left to right, then top to bottom, in original release order. ROM guides identify the target sets for the expansion.
+
+| Left | Right |
+| --- | --- |
+| [Space Invaders](ROMs/invaders/README.md) | [Galaxian](ROMs/galaxian/README.md) |
+| [Pac-Man](ROMs/pacman/README.md) | [Moon Cresta](ROMs/mooncrst/README.md) |
+| [Phoenix](ROMs/falconz/README.md) | [Scramble](ROMs/scramble/README.md) |
+| [Frogger](ROMs/frogger/README.md) | [Donkey Kong](ROMs/dkong/README.md) |
+| [Galaga](ROMs/galaga/README.md) | [Zaxxon](ROMs/zaxxon/README.md) |
+| [Ms. Pac-Man](ROMs/mspacman/README.md) | [Dig Dug](ROMs/digdug/README.md) |
+| [Donkey Kong Jr.](ROMs/dkongjr/README.md) | [Bomb Jack](ROMs/bombjack/README.md) |
+| [1942](ROMs/1942/README.md) | [Commando](ROMs/commando/README.md) |
+| [Gun.Smoke](ROMs/gunsmoke/README.md) | [Arkanoid](ROMs/arkanoid/README.md) |
+
+Zaxxon synthesizes its sound effects when [WAV sound samples](ROMs/zaxxon/README.md) are unavailable.
 
 ## High scores
 
@@ -29,12 +36,12 @@ Arcade saves each game's scores and ranking tables automatically. Names are save
 
 | Key | Action |
 | --- | --- |
-| Up / Down | Select a game in the menu |
-| Return | Launch the selected game |
+| Arrow keys | Select a game in the menu |
+| Return / Z | Launch the selected game |
 | Arrow keys | Move in game |
-| C | Insert coin |
+| 5 | Insert coin |
 | 1 / 2 | Start a one- or two-player game |
-| Z / X | Game action buttons |
+| Z / X / C | Game action buttons 1, 2 and 3 |
 | Ctrl+P | Pause or resume the current game |
 | Ctrl+S | Save a PNG screenshot of the game |
 | Esc | Return to the menu or quit from the menu |
@@ -42,7 +49,9 @@ Arcade saves each game's scores and ranking tables automatically. Names are save
 | F5 | Rescan ROMs from the menu |
 | F6 | Toggle CRT scanlines |
 
-During gameplay, use a joystick's stick or directional hat to move. Its first two buttons act as `Z` and `X`. On an SDL-mapped gamepad, use the left stick or D-pad to move and the bottom and right face buttons for `Z` and `X` respectively. Use the keyboard for coin, player start, and menu controls.
+Use a joystick's stick or directional hat to move in the menu and in games. Press its first button to launch the highlighted game. Its first three buttons act as `Z`, `X`, and `C`. On an SDL-mapped gamepad, use the left stick or D-pad to move and the bottom, right, and left face buttons for those actions. Use the keyboard for coin and player start.
+
+Arkanoid uses left and right to turn the spinner. In Commando, use Z to fire and X to throw grenades. In Bomb Jack, use Z to jump. In Phoenix, use Z to fire and X to raise the shield. Gun.Smoke uses all three fire buttons.
 
 F1 pauses the game and opens its DIP switches. Use the on-screen arrows to change a setting. Press F1 again or close that window to apply the settings and restart the game. Returning to the Arcade menu or quitting restores the default switch settings for the next launch.
 

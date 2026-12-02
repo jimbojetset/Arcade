@@ -8,10 +8,14 @@ internal static class ArcadeChecks
     public static void Run()
     {
         RomLoading();
+        MenuNavigation();
+        MsPacManDaughterboard();
         foreach (var game in Cabinet.Games)
             DrawTile(game);
         DipSwitchWiring();
         GalagaCocktailCharacters();
+        PhoenixVideoPages();
+        GunSmokeFireButtons();
         NmiBoards();
         PacManVector();
         InvadersPortsAndInterrupts();
@@ -23,9 +27,58 @@ internal static class ArcadeChecks
         DonkeyKongDma();
         DonkeyKongDac();
         DonkeyKongSoundPins();
+        DonkeyKongJrSoundBank();
+        CommandoInterruptsAndSound();
+        CommandoFmPrescaler();
+        BombJackInterruptsAndSound();
+        MoonCrestaInterruptAndSound();
+        ExpansionHighScores();
+        ZaxxonSoundWithoutSamples();
         KonamiSoundLatch("frogger", 0xd000, 2, 0x80, 0x40, 0x4400);
         KonamiSoundLatch("scramble", 0x8200, 1, 0x40, 0x80, 0x8400);
-        Console.WriteLine("24 cabinet checks passed, including high-score persistence and a synthetic frame on all eight boards.");
+        Console.WriteLine("Cabinet checks passed, including menu navigation, high-score persistence and synthetic board frames.");
+    }
+
+    private static void MenuNavigation()
+    {
+        string[] order = ["invaders", "galaxian", "pacman", "mooncrst", "falconz", "scramble", "frogger",
+            "dkong", "galaga", "zaxxon", "mspacman", "digdug", "dkongjr", "bombjack", "1942", "commando", "gunsmoke", "arkanoid"];
+        Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
+        Check(Move(0, Sdl.Right) == 1 && Move(1, Sdl.Left) == 0, "menu moves between columns");
+        Check(Move(1, Sdl.Down) == 3 && Move(3, Sdl.Up) == 1, "menu moves within a column");
+        Check(Move(1, Sdl.Up) == 17 && Move(17, Sdl.Down) == 1, "menu wraps vertically");
+        Check(Move(0, Sdl.Left) == 0 && Move(17, Sdl.Right) == 17, "menu horizontal edges");
+        Check(Cabinet.MoveMenuSelection(16, 17, 1u << Sdl.Right) == 16, "menu skips empty slot");
+
+        static int Move(int selected, int direction) =>
+            Cabinet.MoveMenuSelection(selected, Cabinet.Games.Length, 1u << direction);
+    }
+
+    private static void MsPacManDaughterboard()
+    {
+        var game = Game("mspacman");
+        var roms = Regions(game);
+        roms["maincpu"][0x410] = 0x99;
+        roms["maincpu"][0x8010] = 1;
+        roms["maincpu"][0xb000] = 0x80;
+        var board = game.Boot(roms);
+        var bus = (IZ80Bus)board;
+        Check(bus.ReadMemory(0x0410) == 0x80, "Ms. Pac-Man overlays a decoded U5 patch");
+        Check(bus.ReadMemory(0x3000) == 0x10, "Ms. Pac-Man decodes U7 data pins");
+        bus.WriteMemory(0x2127, 0);
+        Check(bus.ReadMemory(0x0410) == 0x99 && bus.ReadMemory(0x8410) == 0x99,
+            "Ms. Pac-Man restores the base ROM mirror");
+        bus.ReadMemory(0x3fff);
+        Check(bus.ReadMemory(0x0410) == 0x80, "Ms. Pac-Man re-enables the daughterboard");
+
+        var scores = board.HighScores!;
+        Check(scores.TryRestoreHighScores([0x90, 0x12, 0x03, 0]), "Ms. Pac-Man accepts saved score");
+        bus.WriteMemory(0x43d1, 0x48);
+        for (ushort i = 0x43ed; i < 0x43f3; i++)
+            bus.WriteMemory(i, 0x40);
+        board.RunFrame(Controls.None);
+        Check(bus.ReadMemory(0x4e88) == 0x90 && bus.ReadMemory(0x43ed) == 0,
+            "Ms. Pac-Man restores RAM and the score display");
     }
 
     private static Dictionary<string, byte[]> Regions(GameDefinition game) =>
@@ -65,6 +118,20 @@ internal static class ArcadeChecks
         CheckPins("dkong", 0x8f, bus => bus.ReadMemory(0x7d80), 0x8f);
         CheckPins("1942", 0x40b6, bus => bus.ReadMemory(0xc003), 0xb6);
         CheckPins("1942", 0x40b6, bus => bus.ReadMemory(0xc004), 0x40);
+
+        CheckPins("mspacman", 0x800049, bus => bus.ReadMemory(0x5000), 0xef);
+        CheckPins("mspacman", 0x800049, bus => bus.ReadMemory(0x5040), 0xef);
+        CheckPins("mooncrst", 0x0c4020, bus => bus.ReadMemory(0xa000), 0x20);
+        CheckPins("mooncrst", 0x0c4020, bus => bus.ReadMemory(0xa800), 0x40);
+        CheckPins("mooncrst", 0x0c4020, bus => bus.ReadMemory(0xb000), 0x0c);
+        CheckPins("bombjack", 0x3150, bus => bus.ReadMemory(0xb004), 0x50);
+        CheckPins("bombjack", 0x3150, bus => bus.ReadMemory(0xb005), 0x31);
+        CheckPins("commando", 0x9fa6, bus => bus.ReadMemory(0xc003), 0xa6);
+        CheckPins("commando", 0x9fa6, bus => bus.ReadMemory(0xc004), 0x9f);
+
+        CheckPins("falconz", 0x11d, bus => bus.ReadMemory(0x7800), 0x9d);
+        CheckPins("gunsmoke", 0x6532, bus => bus.ReadMemory(0xc003), 0x32);
+        CheckPins("gunsmoke", 0x6532, bus => bus.ReadMemory(0xc004), 0x65);
 
         var galaga = Game("galaga");
         var bonus = galaga.DipSwitches.Single(dip => dip.Name == "Bonus Life");
@@ -111,6 +178,48 @@ internal static class ArcadeChecks
         Check(upright.Pixels.SequenceEqual(cocktail.Pixels.Reverse()), "Galaga cocktail characters rotate without distortion");
     }
 
+    private static void PhoenixVideoPages()
+    {
+        var game = Game("falconz");
+        var roms = Regions(game);
+        roms["maincpu"][0] = 0x76;
+        roms["fgtiles"][8] = 1;
+        roms["proms"][0x28] = 7;
+        roms["proms"][0x128] = 7;
+        var board = game.Boot(roms);
+        var bus = (IZ80Bus)board;
+        bus.WriteMemory(0x4000, 0x20);
+        bus.WriteMemory(0x53ff, 1);
+        bus.WriteMemory(0x4000, 1);
+        board.SetDips(game.DefaultDips | 0x100);
+        board.RunFrame(Controls.Fire2);
+        Check(board.Pixels[^1] == 0xffffffff && board.Pixels[0] == 0xff000000,
+            "Phoenix rotates the active video page in cocktail mode");
+        Check(bus.ReadMemory(0x73ff) == 0x7f, "Phoenix shield uses its own input pin");
+        bus.WriteMemory(0x5000, 0);
+        Check(bus.ReadMemory(0x4000) == 0x20, "Phoenix video pages retain separate RAM");
+    }
+
+    private static void GunSmokeFireButtons()
+    {
+        var game = Game("gunsmoke");
+        var roms = Regions(game);
+        roms["maincpu"][0] = 0x76;
+        var board = game.Boot(roms);
+        var bus = (IZ80Bus)board;
+
+        board.RunFrame(Controls.Coin | Controls.Fire);
+        Check(bus.ReadMemory(0xc000) == 0xbf && bus.ReadMemory(0xc001) == 0xef,
+            "Gun.Smoke coin and first fire inputs are independent");
+        board.RunFrame(Controls.Fire2);
+        Check(bus.ReadMemory(0xc001) == 0xdf && bus.ReadMemory(0xc002) == 0xff,
+            "Gun.Smoke second fire and upright input multiplexing");
+        board.SetDips(game.DefaultDips | 8u);
+        board.RunFrame(Controls.Fire3);
+        Check(bus.ReadMemory(0xc001) == 0xbf && bus.ReadMemory(0xc002) == 0xbf,
+            "Gun.Smoke third fire is independent on both player ports");
+    }
+
     private static void DrawTile(GameDefinition game)
     {
         var roms = Regions(game);
@@ -122,12 +231,61 @@ internal static class ArcadeChecks
                 PutTile(0x2400);
                 expectedPixel = 0xc0efefff;
                 break;
+            case "mspacman":
             case "pacman":
                 PutTile(0x4040);
                 roms["gfx1"][24] = 0x80;
                 roms["proms"][1] = 7;
                 roms["proms"][0x22] = 1;
                 x = 16;
+                break;
+            case "bombjack":
+                new byte[] { 0x3e, 0x0f, 0x32, 0x08, 0x9c, 0x3e, 1, 0x32, 0x40, 0x90, 0x76 }
+                    .CopyTo(roms["maincpu"], 0);
+                roms["fgtiles"][8] = 0x80;
+                break;
+            case "commando":
+                StoreCommando(roms["maincpu"], 0, [0x3e, 1, 0x32, 0x40, 0xd0, 0x76], [0, 2, 5]);
+                Array.Fill(roms["chars"], (byte)0xff);
+                roms["chars"][16] = 8;
+                roms["proms"][194] = 15;
+                break;
+            case "falconz":
+                PutTile(0x4000);
+                roms["fgtiles"][8] = 1;
+                roms["proms"][0x28] = 7;
+                roms["proms"][0x128] = 7;
+                expectedPixel = 0xffffffff;
+                break;
+            case "gunsmoke":
+                new byte[] { 0x3e, 0x80, 0x32, 4, 0xc8, 0x3e, 1, 0x32, 0x40, 0xd0, 0x76 }
+                    .CopyTo(roms["maincpu"], 0);
+                roms["chars"][31] = 1;
+                roms["proms"][0x302] = 1;
+                roms["proms"][0x41] = 15;
+                break;
+            case "arkanoid":
+                PutTile(0xe081);
+                roms["gfx1"][8] = 0x80;
+                roms["proms"][1] = 15;
+                break;
+            case "digdug":
+                PutTile(0x8040);
+                roms["proms"][6] = 7;
+                roms["maincpu"][0] = 0x3e;
+                roms["maincpu"][1] = 0x78;
+                x = 16;
+                roms["gfx1"][0x78 * 8] = 1;
+                break;
+            case "zaxxon":
+                PutTile(0x8040);
+                roms["gfx_tx"][8] = 0x80;
+                roms["proms"][1] = 7;
+                break;
+            case "mooncrst":
+                StoreMoonCresta(roms["maincpu"], [0x3e, 1, 0x32, 0x40, 0x90, 0x76]);
+                roms["gfx1"][8] = 0x80;
+                roms["proms"][2] = 7;
                 break;
             case "galaxian": PutPlaneTile(0x5040); break;
             case "frogger": PutPlaneTile(0xa840); break;
@@ -137,6 +295,13 @@ internal static class ArcadeChecks
                 roms["gfx1"][16] = 8;
                 roms["charprom"][2] = 1;
                 roms["palproms"][0x81] = 15;
+                break;
+            case "dkongjr":
+                PutTile(0x7440);
+                roms["gfx1"][0x1008] = 0x80;
+                Array.Fill(roms["proms"], (byte)0xff);
+                roms["proms"].AsSpan(0x200).Clear();
+                roms["proms"][0x102] = 0xf1;
                 break;
             case "dkong":
                 PutTile(0x7440);
@@ -451,6 +616,254 @@ internal static class ArcadeChecks
         }
     }
 
+    private static void DonkeyKongJrSoundBank()
+    {
+        var game = Game("dkongjr");
+        var roms = Regions(game);
+        roms["maincpu"][0] = 0x76;
+        var sound = roms["soundcpu"];
+        new byte[] { 0xf5, 0x04, 0x10 }.CopyTo(sound, 0);
+        new byte[] { 0x23, 0x80, 0xb3 }.CopyTo(sound, 0x810);
+        new byte[] { 0x27, 0x39, 0xb8, 0x70, 0xe8, 0x24, 0x23, 0x84,
+            0xa3, 0x39, 0xb8, 0x70, 0xe8, 0x2c, 0x04, 0x20 }.CopyTo(sound, 0x820);
+        sound[0x880] = 0x20;
+        sound[0x884] = 0xff;
+        var board = game.Boot(roms);
+        for (int i = 0; i < 90; i++) board.RunFrame(Controls.None);
+        Check(AudioOscillates(board.Audio), "Donkey Kong Jr. reads both jump and DAC tables in the upper sound ROM bank");
+    }
+
+    private static void StoreMoonCresta(byte[] rom, ReadOnlySpan<byte> code)
+    {
+        for (int i = 0; i < code.Length; i++)
+        {
+            int value = code[i];
+            if ((i & 1) == 0)
+                value = (value & 0xbb) | ((value & 4) << 4) | ((value & 64) >> 4);
+            rom[i] = (byte)(value ^ ((value & 2) << 5) ^ ((value & 32) >> 3));
+        }
+    }
+
+    private static void StoreCommando(byte[] rom, int offset, ReadOnlySpan<byte> code, ReadOnlySpan<int> opcodes)
+    {
+        code.CopyTo(rom.AsSpan(offset));
+        foreach (int index in opcodes)
+        {
+            if (offset + index == 0) continue;
+            int value = code[index];
+            rom[offset + index] = (byte)((value & 0x11) | ((value & 0xe0) >> 4) | ((value & 0x0e) << 4));
+        }
+    }
+
+    private static void CommandoInterruptsAndSound()
+    {
+        var game = Game("commando");
+        var roms = Regions(game);
+        var program = roms["maincpu"];
+        StoreCommando(program, 0, [0x31, 0xff, 0xfd, 0xfb, 0x76], [0, 3, 4]);
+        StoreCommando(program, 0x10, [0x3e, 0xa5, 0x32, 0x00, 0xe0, 0x76], [0, 2, 5]);
+        roms["irqprom"][240] = 0x0e;
+
+        byte[] audio = roms["audiocpu"];
+        new byte[] { 0x31, 0xff, 0x47, 0xed, 0x56, 0xfb, 0x76 }.CopyTo(audio, 0);
+        int offset = 0x38;
+        foreach (var (register, value) in new (byte, byte)[] { (0, 0x60), (7, 0x3e), (8, 0x0f) })
+        {
+            new byte[] { 0x3e, register, 0x32, 2, 0x80, 0x3e, value, 0x32, 3, 0x80 }.CopyTo(audio, offset);
+            offset += 10;
+        }
+        audio[offset] = 0x76;
+
+        var board = game.Boot(roms);
+        board.RunFrame(Controls.Right | Controls.Down | Controls.Fire | Controls.Fire2);
+        var bus = (IZ80Bus)board;
+        Check(bus.ReadMemory(0xe000) == 0xa5, "Commando IRQ PROM selects RST 10h with decrypted opcodes and raw operands");
+        Check(bus.ReadMemory(0xc001) == 0xca, "Commando wires movement, gun and grenades to the player port");
+        var sound = board.Audio.ToArray();
+        Check(sound.Max() - sound.Min() > 1000, "Commando sound IRQ clocks the second YM2203");
+    }
+
+    private static void CommandoFmPrescaler()
+    {
+        int normal = CountCycles(0x2d);
+        int faster = CountCycles(0x2e);
+
+        Check(normal is >= 32 and <= 34 && faster is >= 64 and <= 67,
+            "Commando FM output changes pitch when the ROM selects the faster YM2203 clock");
+
+        static int CountCycles(byte prescaler)
+        {
+            var game = Game("commando");
+            var roms = Regions(game);
+            roms["maincpu"][0] = 0x76;
+            var program = roms["audiocpu"];
+            new byte[] { 0x3e, prescaler, 0x32, 0x00, 0x80 }.CopyTo(program, 0);
+            int offset = 5;
+            foreach (var (register, value) in new (byte, byte)[]
+                { (0x3c, 1), (0x5c, 0x1f), (0xa4, 0x22), (0xa0, 0), (0x28, 0x80) })
+            {
+                new byte[] { 0x3e, register, 0x32, 0, 0x80, 0x3e, value, 0x32, 1, 0x80 }.CopyTo(program, offset);
+                offset += 10;
+            }
+            program[offset] = 0x76;
+
+            var board = game.Boot(roms);
+            int cycles = 0, samples = 0;
+            short previous = 0;
+            for (int frame = 0; frame < 26; frame++)
+            {
+                board.RunFrame(Controls.None);
+                samples += board.Audio.Length;
+                foreach (short current in board.Audio)
+                {
+                    if (frame >= 2 && current > 0 && previous <= 0) cycles++;
+                    previous = current;
+                }
+            }
+
+            Check(samples == (int)(26 * 48_000 / game.FrameRate), "Commando retains fractional audio samples across frames");
+            return cycles;
+        }
+    }
+
+    private static void BombJackInterruptsAndSound()
+    {
+        var game = Game("bombjack");
+        var roms = Regions(game);
+        new byte[] { 0x31, 0xff, 0x8f, 0x3e, 0x60, 0x32, 0x00, 0xb8, 0x3e, 1, 0x32, 0, 0xb0, 0x76 }
+            .CopyTo(roms["maincpu"], 0);
+        new byte[] { 0x3e, 0x42, 0x32, 0, 0x80, 0x76 }.CopyTo(roms["maincpu"], 0x66);
+        byte[] audio = roms["audiocpu"];
+        new byte[] { 0x31, 0xff, 0x47, 0x76 }.CopyTo(audio, 0);
+        new byte[] { 0x3e, 0, 0xd3, 0x80, 0x3a, 0, 0x60, 0xd3, 0x81,
+            0x3e, 7, 0xd3, 0x80, 0x3e, 0x3e, 0xd3, 0x81,
+            0x3e, 8, 0xd3, 0x80, 0x3e, 0x0f, 0xd3, 0x81, 0x76 }.CopyTo(audio, 0x66);
+
+        var board = game.Boot(roms);
+        board.RunFrame(Controls.Left | Controls.Up | Controls.Fire);
+        var bus = (IZ80Bus)board;
+        Check(bus.ReadMemory(0xb000) == 0x16, "Bomb Jack wires movement and jump to the player port");
+        Check(bus.ReadMemory(0x8000) == 0x42, "Bomb Jack enables the main CPU NMI at vblank");
+        Check(AudioOscillates(board.Audio), "Bomb Jack transfers a sound command and clocks the third AY-3-8910 after NMI");
+    }
+
+    private static void MoonCrestaInterruptAndSound()
+    {
+        var game = Game("mooncrst");
+        var roms = Regions(game);
+        Span<byte> program = stackalloc byte[0x76];
+        program.Clear();
+        new byte[] { 0x31, 0xff, 0x83, 0x3e, 1, 0x32, 0, 0xb0, 0x76 }.CopyTo(program);
+        new byte[] { 0x3e, 0x98, 0x32, 0, 0xb8, 0x3e, 1, 0x32, 5, 0xa8, 0x32, 0, 0x80, 0x76 }
+            .CopyTo(program[0x66..]);
+        StoreMoonCresta(roms["maincpu"], program);
+        var board = game.Boot(roms);
+        board.RunFrame(Controls.Left | Controls.Fire);
+        var bus = (IZ80Bus)board;
+        Check(bus.ReadMemory(0xa000) == 0x14, "Moon Cresta wires left and fire to the player port");
+        Check(bus.ReadMemory(0x8000) == 1, "Moon Cresta runs the vblank NMI routine");
+        Check(AudioOscillates(board.Audio), "Moon Cresta drives the pitch and fire latches");
+    }
+
+    private static void ExpansionHighScores()
+    {
+        var moon = Game("mooncrst");
+        var moonRoms = Regions(moon);
+        StoreMoonCresta(moonRoms["maincpu"], [0x76]);
+        CheckScore(moon.Boot(moonRoms), [(0x8095, 0x24)], [(0x8043, 1)], 0x54);
+
+        var bomb = Game("bombjack");
+        var bombRoms = Regions(bomb);
+        bombRoms["maincpu"][0] = bombRoms["audiocpu"][0] = 0x76;
+        var bombBoard = bomb.Boot(bombRoms);
+        CheckScore(bombBoard,
+            [(0x905f, 0x30), (0x907f, 0x30), (0x909f, 0x30), (0x90bf, 0x30),
+                (0x90de, 0x53), (0x90e0, 0x24), (0x90fe, 0x2d), (0x9100, 0x24), (0x8195, 0xff)],
+            [(0x80e4, 2), (0x8110, 0x14)], 0x9a);
+        var bombBus = (IZ80Bus)bombBoard;
+        Check(bombBus.ReadMemory(0x90ff) == 0x34 && bombBus.ReadMemory(0x90df) == 0x33 &&
+            bombBus.ReadMemory(0x905f) == 0x30 && bombBus.ReadMemory(0x911f) == 0,
+            "Bomb Jack displays a restored high score with leading zeros blanked");
+
+        var commando = Game("commando");
+        var commandoRoms = Regions(commando);
+        commandoRoms["maincpu"][0] = commandoRoms["audiocpu"][0] = 0x76;
+        CheckScore(commando.Boot(commandoRoms), [(0xee5a, 0x2e)], [(0xee0b, 0x0b), (0xee98, 0x5c)], 0x5e);
+
+        var phoenix = Game("falconz");
+        var phoenixRoms = Regions(phoenix);
+        phoenixRoms["maincpu"][0] = 0x76;
+        CheckScore(phoenix.Boot(phoenixRoms),
+            [(0x41e0, 0x20), (0x41c0, 0x20), (0x41a0, 0x20), (0x4180, 0x20),
+                (0x4160, 0x20), (0x4140, 0x20), (0x4300, 0x20), (0x42e0, 0x20),
+                (0x42c0, 0x20), (0x42a0, 0x20), (0x4280, 0x20), (0x4260, 0x20),
+                (0x40c0, 0x20), (0x40a0, 0x20), (0x4080, 0x20), (0x4060, 0x20),
+                (0x4040, 0x20), (0x4020, 0x20)],
+            [(0x4389, 0), (0x41c0, 4), (0x4381, 9), (0x4385, 18)], 27);
+
+        var gunSmoke = Game("gunsmoke");
+        var gunSmokeRoms = Regions(gunSmoke);
+        gunSmokeRoms["maincpu"][0] = gunSmokeRoms["audiocpu"][0] = 0x76;
+        CheckScore(gunSmoke.Boot(gunSmokeRoms),
+            [(0xe6cf, 0x14)], [(0xe68e, 0x0e), (0xe6cf, 0x4f), (0xe604, 0x54)], 88);
+
+        static void CheckScore(IGameBoard board, (ushort, byte)[] ready, (ushort, int)[] fields, int length)
+        {
+            var bus = (IZ80Bus)board;
+            var scores = board.HighScores!;
+            var data = new byte[length];
+            foreach (var (address, index) in fields)
+                data[index] = (byte)(65 + index % 26);
+            Check(scores.TryRestoreHighScores(data), "replacement board accepts its full score table");
+            board.RunFrame(Controls.None);
+            Check(scores.ReadHighScores().IsEmpty, "replacement board waits for its table to initialize");
+            foreach (var (address, value) in ready) bus.WriteMemory(address, value);
+            board.RunFrame(Controls.None);
+            Check(scores.ReadHighScores().SequenceEqual(data), "replacement board restores the score table");
+            foreach (var (address, index) in fields)
+                Check(bus.ReadMemory(address) == data[index], "replacement board restores each score RAM region");
+
+            var (first, field) = fields[0];
+            bus.WriteMemory(first, 0x12);
+            for (int frame = 0; frame < 60; frame++) board.RunFrame(Controls.None);
+            Check(scores.ReadHighScores()[field] == 0x12, "replacement board captures a changed score");
+        }
+    }
+
+    private static void ZaxxonSoundWithoutSamples()
+    {
+        var game = Game("zaxxon");
+        var roms = Regions(game);
+        roms["maincpu"][0] = 0x76;
+        var board = game.Boot(roms);
+        var bus = (IZ80Bus)board;
+        bus.WriteMemory(0xff3f, 0x80);
+        bus.WriteMemory(0xff3c, 0xff);
+        bus.WriteMemory(0xff3d, 0xff);
+        bus.WriteMemory(0xff3e, 0xff);
+        board.RunFrame(Controls.None);
+        Check(!AudioOscillates(board.Audio), "Zaxxon sound board is quiet while its pins are idle");
+        bus.WriteMemory(0xff3c, 0xef);
+        board.RunFrame(Controls.None);
+        Check(AudioOscillates(board.Audio), "Zaxxon synthesizes a homing missile without a WAV sample");
+        bus.WriteMemory(0xff3c, 0xff);
+        board.RunFrame(Controls.None);
+        Check(!AudioOscillates(board.Audio), "Zaxxon stops looping a sound when its pin goes high");
+        bus.WriteMemory(0xff3c, 0xf3);
+        for (int i = 0; i < 12; i++) board.RunFrame(Controls.None);
+        Check(AudioOscillates(board.Audio), "Zaxxon plays the space engine filter with both selector bits low");
+        bus.WriteMemory(0xff3c, 0xf7);
+        board.RunFrame(Controls.None);
+        Check(AudioOscillates(board.Audio), "Zaxxon selects the fortress engine filter on the next selector output");
+        bus.WriteMemory(0xff3c, 0xfb);
+        for (int i = 0; i < 4; i++) board.RunFrame(Controls.None);
+        Check(!AudioOscillates(board.Audio), "Zaxxon engine decoder leaves its unused selector output silent");
+        bus.WriteMemory(0xff3d, 0x7f);
+        bus.WriteMemory(0xff3d, 0xff);
+        board.RunFrame(Controls.None);
+        Check(AudioOscillates(board.Audio), "Zaxxon latches a short cannon trigger and plays it through");
+    }
+
     private static void KonamiSoundLatch(string id, ushort ppi, int spacing, byte select, byte data, ushort stack)
     {
         var game = Game(id);
@@ -530,6 +943,9 @@ internal static class ArcadeChecks
 
     public static void RunSdl()
     {
+        foreach (GameDefinition entry in Cabinet.Games)
+            Check(File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "Banners", entry.Id + ".png")),
+                $"{entry.Title} marquee is copied to the runtime asset folder");
         Cabinet.Run(Path.Combine(Path.GetTempPath(), "arcade-sdl-empty-sets"), frameLimit: 2);
         using var sdl = new Sdl();
         var game = Game("pacman");
