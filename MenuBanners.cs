@@ -23,7 +23,7 @@ internal static class MenuBanners
         "arkanoid" => 0x83d7fb,
         "mooncrst" => 0xffc64e,
         "falconz" => 0x90e886,
-        "gunsmoke" => 0xe9904f,
+        "punchout" => 0xf67e2d,
         _ => 0xffdc86
     };
 }

@@ -57,10 +57,10 @@ internal static class Cabinet
         MsPacMan.MsPacManBoard.Game,
         DigDug.DigDugBoard.Game,
         DonkeyKongJr.DonkeyKongJrBoard.Game,
+        PunchOut.PunchOutBoard.Game,
         BombJack.BombJackBoard.Game,
         Capcom1942.Board1942.Game,
         Commando.CommandoBoard.Game,
-        GunSmoke.GunSmokeBoard.Game,
         Arkanoid.ArkanoidBoard.Game
     ];
 

@@ -22,9 +22,9 @@ The menu reads left to right, then top to bottom, in original release order. ROM
 | [Frogger](ROMs/frogger/README.md) | [Donkey Kong](ROMs/dkong/README.md) |
 | [Galaga](ROMs/galaga/README.md) | [Zaxxon](ROMs/zaxxon/README.md) |
 | [Ms. Pac-Man](ROMs/mspacman/README.md) | [Dig Dug](ROMs/digdug/README.md) |
-| [Donkey Kong Jr.](ROMs/dkongjr/README.md) | [Bomb Jack](ROMs/bombjack/README.md) |
-| [1942](ROMs/1942/README.md) | [Commando](ROMs/commando/README.md) |
-| [Gun.Smoke](ROMs/gunsmoke/README.md) | [Arkanoid](ROMs/arkanoid/README.md) |
+| [Donkey Kong Jr.](ROMs/dkongjr/README.md) | [Punch-Out!!](ROMs/punchout/README.md) |
+| [Bomb Jack](ROMs/bombjack/README.md) | [1942](ROMs/1942/README.md) |
+| [Commando](ROMs/commando/README.md) | [Arkanoid](ROMs/arkanoid/README.md) |
 
 Zaxxon synthesizes its sound effects when [WAV sound samples](ROMs/zaxxon/README.md) are unavailable.
 
@@ -51,7 +51,7 @@ Arcade saves each game's scores and ranking tables automatically. Names are save
 
 Use a joystick's stick or directional hat to move in the menu and in games. Press its first button to launch the highlighted game. Its first three buttons act as `Z`, `X`, and `C`. On an SDL-mapped gamepad, use the left stick or D-pad to move and the bottom, right, and left face buttons for those actions. Use the keyboard for coin and player start.
 
-Arkanoid uses left and right to turn the spinner. In Commando, use Z to fire and X to throw grenades. In Bomb Jack, use Z to jump. In Phoenix, use Z to fire and X to raise the shield. Gun.Smoke uses all three fire buttons.
+Arkanoid uses left and right to turn the spinner. In Commando, use Z to fire and X to throw grenades. In Bomb Jack, use Z to jump. In Phoenix, use Z to fire and X to raise the shield. In Punch-Out!!, use Z and X to punch, C for the knockout punch, and 1 or Z to start after inserting a coin. The scoreboard appears above the ring.
 
 F1 pauses the game and opens its DIP switches. Use the on-screen arrows to change a setting. Press F1 again or close that window to apply the settings and restart the game. Returning to the Arcade menu or quitting restores the default switch settings for the next launch.
 

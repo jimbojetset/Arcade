@@ -15,7 +15,8 @@ internal static class ArcadeChecks
         DipSwitchWiring();
         GalagaCocktailCharacters();
         PhoenixVideoPages();
-        GunSmokeFireButtons();
+        PunchOutMonitorAndInputs();
+        PunchOutSound();
         NmiBoards();
         PacManVector();
         InvadersPortsAndInterrupts();
@@ -42,7 +43,7 @@ internal static class ArcadeChecks
     private static void MenuNavigation()
     {
         string[] order = ["invaders", "galaxian", "pacman", "mooncrst", "falconz", "scramble", "frogger",
-            "dkong", "galaga", "zaxxon", "mspacman", "digdug", "dkongjr", "bombjack", "1942", "commando", "gunsmoke", "arkanoid"];
+            "dkong", "galaga", "zaxxon", "mspacman", "digdug", "dkongjr", "punchout", "bombjack", "1942", "commando", "arkanoid"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         Check(Move(0, Sdl.Right) == 1 && Move(1, Sdl.Left) == 0, "menu moves between columns");
         Check(Move(1, Sdl.Down) == 3 && Move(3, Sdl.Up) == 1, "menu moves within a column");
@@ -130,8 +131,8 @@ internal static class ArcadeChecks
         CheckPins("commando", 0x9fa6, bus => bus.ReadMemory(0xc004), 0x9f);
 
         CheckPins("falconz", 0x11d, bus => bus.ReadMemory(0x7800), 0x9d);
-        CheckPins("gunsmoke", 0x6532, bus => bus.ReadMemory(0xc003), 0x32);
-        CheckPins("gunsmoke", 0x6532, bus => bus.ReadMemory(0xc004), 0x65);
+        CheckPins("punchout", 0x8f2d, bus => bus.ReadPort(0x02), 0x2d);
+        CheckPins("punchout", 0x8f2d, bus => bus.ReadPort(0x03), 0x9f);
 
         var galaga = Game("galaga");
         var bonus = galaga.DipSwitches.Single(dip => dip.Name == "Bonus Life");
@@ -200,24 +201,70 @@ internal static class ArcadeChecks
         Check(bus.ReadMemory(0x4000) == 0x20, "Phoenix video pages retain separate RAM");
     }
 
-    private static void GunSmokeFireButtons()
+    private static void PunchOutMonitorAndInputs()
     {
-        var game = Game("gunsmoke");
+        var game = Game("punchout");
         var roms = Regions(game);
         roms["maincpu"][0] = 0x76;
+        roms["audiocpu"][0xfffd] = 0xe0;
+        roms["audiocpu"][0xe000] = 0x02;
+        roms["gfx1"][8] = 0x80;
+        roms["gfx2"][8] = 0x20;
+        Array.Fill(roms["gfx4"], (byte)0xff);
+        Array.Fill(roms["proms"], (byte)0xff);
+        roms["proms"][1] = roms["proms"][0x801] = 0;
+
         var board = game.Boot(roms);
         var bus = (IZ80Bus)board;
+        bus.WriteMemory(0xd880, 1);
+        bus.WriteMemory(0xf10e, 1);
+        board.RunFrame(Controls.Right | Controls.Fire | Controls.Fire2 | Controls.Fire3 | Controls.Coin);
+        Check(board.Pixels[0] == 0xffff0000 && board.Pixels[224 * 256] == 0xff00ff00,
+            "Punch-Out!! stacks the independent monitors with their own palettes");
+        Check(bus.ReadPort(0x00) == 13 && bus.ReadPort(0x01) == 0x81,
+            "Punch-Out!! three punch buttons, directions and coin pins");
+        board.RunFrame(Controls.Right | Controls.Up | Controls.Start1);
+        Check(bus.ReadPort(0x00) == 1 && bus.ReadPort(0x01) == 4,
+            "Punch-Out!! four-way gate and Player 1 start alias");
 
-        board.RunFrame(Controls.Coin | Controls.Fire);
-        Check(bus.ReadMemory(0xc000) == 0xbf && bus.ReadMemory(0xc001) == 0xef,
-            "Gun.Smoke coin and first fire inputs are independent");
-        board.RunFrame(Controls.Fire2);
-        Check(bus.ReadMemory(0xc001) == 0xdf && bus.ReadMemory(0xc002) == 0xff,
-            "Gun.Smoke second fire and upright input multiplexing");
-        board.SetDips(game.DefaultDips | 8u);
-        board.RunFrame(Controls.Fire3);
-        Check(bus.ReadMemory(0xc001) == 0xbf && bus.ReadMemory(0xc002) == 0xbf,
-            "Gun.Smoke third fire is independent on both player ports");
+        byte[] battery = new byte[1024];
+        battery[0x123] = 0x55;
+        var restored = game.Boot(roms);
+        Check(restored.HighScores!.TryRestoreHighScores(battery), "Punch-Out!! accepts its battery-backed memory");
+        restored.RunFrame(Controls.None);
+        var restoredBus = (IZ80Bus)restored;
+        Check(restoredBus.ReadMemory(0xc123) == 0x55, "Punch-Out!! restores battery RAM at boot");
+        restoredBus.WriteMemory(0xc123, 0x77);
+        restored.RunFrame(Controls.None);
+        Check(restored.HighScores.ReadHighScores()[0x123] == 0x77, "Punch-Out!! captures changed battery RAM");
+    }
+
+    private static void PunchOutSound()
+    {
+        var game = Game("punchout");
+        var roms = Regions(game);
+        roms["maincpu"][0] = 0x76;
+        byte[] program =
+        [
+            0xa9, 0x01, 0x8d, 0x15, 0x40, 0xa9, 0xbf, 0x8d, 0x00, 0x40,
+            0xa9, 0x7f, 0x8d, 0x02, 0x40, 0xa9, 0xf8, 0x8d, 0x03, 0x40,
+            0x4c, 0x14, 0xe0, 0x40
+        ];
+        program.CopyTo(roms["audiocpu"], 0xe000);
+        roms["audiocpu"][0xfffd] = roms["audiocpu"][0xfffb] = 0xe0;
+        roms["audiocpu"][0xfffa] = 0x17;
+        roms["vlm"][1] = 0x40;
+        roms["vlm"][0x40] = 3;
+
+        var board = game.Boot(roms);
+        var bus = (IZ80Bus)board;
+        board.RunFrame(Controls.None);
+        Check(AudioOscillates(board.Audio), "Punch-Out!! sound CPU runs the APU pulse channel");
+        bus.WritePort(0x0d, 1);
+        Check((bus.ReadPort(3) & 0x10) == 0, "Punch-Out!! speech busy signal is active-low");
+        bus.WritePort(0x0d, 0);
+        for (int frame = 0; frame < 3; frame++) board.RunFrame(Controls.None);
+        Check((bus.ReadPort(3) & 0x10) != 0, "Punch-Out!! speech busy clears at the end of a phrase");
     }
 
     private static void DrawTile(GameDefinition game)
@@ -257,12 +304,13 @@ internal static class ArcadeChecks
                 roms["proms"][0x128] = 7;
                 expectedPixel = 0xffffffff;
                 break;
-            case "gunsmoke":
-                new byte[] { 0x3e, 0x80, 0x32, 4, 0xc8, 0x3e, 1, 0x32, 0x40, 0xd0, 0x76 }
-                    .CopyTo(roms["maincpu"], 0);
-                roms["chars"][31] = 1;
-                roms["proms"][0x302] = 1;
-                roms["proms"][0x41] = 15;
+            case "punchout":
+                PutTile(0xd880);
+                roms["audiocpu"][0xfffd] = 0xe0;
+                roms["audiocpu"][0xe000] = 0x02;
+                roms["gfx1"][8] = 0x80;
+                Array.Fill(roms["proms"], (byte)0xff);
+                roms["proms"][1] = 0;
                 break;
             case "arkanoid":
                 PutTile(0xe081);
@@ -800,12 +848,6 @@ internal static class ArcadeChecks
                 (0x40c0, 0x20), (0x40a0, 0x20), (0x4080, 0x20), (0x4060, 0x20),
                 (0x4040, 0x20), (0x4020, 0x20)],
             [(0x4389, 0), (0x41c0, 4), (0x4381, 9), (0x4385, 18)], 27);
-
-        var gunSmoke = Game("gunsmoke");
-        var gunSmokeRoms = Regions(gunSmoke);
-        gunSmokeRoms["maincpu"][0] = gunSmokeRoms["audiocpu"][0] = 0x76;
-        CheckScore(gunSmoke.Boot(gunSmokeRoms),
-            [(0xe6cf, 0x14)], [(0xe68e, 0x0e), (0xe6cf, 0x4f), (0xe604, 0x54)], 88);
 
         static void CheckScore(IGameBoard board, (ushort, byte)[] ready, (ushort, int)[] fields, int length)
         {

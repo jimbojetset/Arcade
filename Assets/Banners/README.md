@@ -21,7 +21,7 @@ The built-in ImageGen tool generated transparent title plates. Each plate uses n
 | Additional banner | Marquee reference | Gameplay source |
 | --- | --- | --- |
 | PHOENIX (`falconz`) | [Centuri Phoenix marquee](https://images.launchbox-app.com/d1bbba1a-677d-492c-ba51-531f2cf816d1.jpg) | Captured from the Digimatic Falcon Z80 ROM set |
-| GUN.SMOKE (`gunsmoke`) | [Capcom upright marquee](https://www.arcade-museum.com/images-game/47/gun-smoke-47586.jpg) | Captured from the Capcom World ROM set |
+| PUNCH-OUT!! (`punchout`) | [Nintendo upright marquee](https://images.launchbox-app.com/67e8d5db-1de2-45e5-a903-01b5e653bbaa.jpg) | Ring captured from the Nintendo Rev B ROM set |
 
 ## ImageGen prompts
 
@@ -39,4 +39,6 @@ Each prompt used this format, with the title and treatment below.
 - **COMMANDO**. Use angular golden-yellow block lettering, cream highlights and an olive extrusion.
 
 - **PHOENIX**. Use angled green space-age capitals with cream borders, wing-shaped strokes and dark green depth.
-- **GUN.SMOKE**. Use dark scarlet Western block lettering with warm ivory bevels and broad shadows on a timber sign.
+The built-in ImageGen prompt for **Punch-Out!!** was:
+
+> Use case: logo-brand. Asset type: transparent title plate for a personal retro arcade emulator menu. Create a distinctive original wordmark that reads exactly "PUNCH-OUT!!" in one line for a tiny wide arcade banner. Take visual cues from a 1984 arcade boxing sign: heavyweight squared-off block letters with clipped corners, a topline of bright burnt orange over scarlet lower faces, bold charcoal outlines, restrained white four-point highlights and a short dark offset shadow. Give the first P and the O slightly taller faces, and draw both exclamation marks clearly. Invent new letter contours, original proportions and fresh placement of the highlights. Crisp flat screen-print inks with a bit of period sign-painter character, high readability when scaled to 420 x 100 px. Extra-wide landscape layout centered on true transparent background, close crop with breathing room. Exact text and only the text, no other logos, manufacturer name, characters, gloves, frame, game screenshot, credit line, or watermark.

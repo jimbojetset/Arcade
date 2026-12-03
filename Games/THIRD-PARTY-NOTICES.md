@@ -2,7 +2,7 @@
 
 The expansion board implementations use hardware information and implementation details from MAME's BSD-licensed arcade drivers and device models.
 
-Copyright holders of the referenced MAME code include Aaron Giles, Acho A. Tang, Brad Oliver, Bryan McPhail, Carlos A. Lozano, Chris Moore, Couriersud, David Haywood, Derrick Renaud, Ernesto Corvi, Jarek Parchanski, Juergen Buchmueller, Mirko Buffoni, Nicola Salmoria, Paul Leaman, Phil Stroffolino, Richard Davies, Robbbert, Stephane Humbert, Tim Lindquist, Tomasz Slanina, Vas Crabb, and Victor Trucco.
+Copyright holders of the referenced MAME code include Aaron Giles, Acho A. Tang, Brad Oliver, Bryan McPhail, Carlos A. Lozano, Chris Moore, Couriersud, David Haywood, Derrick Renaud, Ernesto Corvi, Frank Palazzolo, Jarek Parchanski, Jonathan Gevaryahu, Juergen Buchmueller, Mirko Buffoni, Nicola Salmoria, Paul Leaman, Phil Stroffolino, Richard Davies, Robbbert, Stephane Humbert, Tatsuyuki Satoh, Tim Lindquist, Tomasz Slanina, Vas Crabb, and Victor Trucco.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
 
