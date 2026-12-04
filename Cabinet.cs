@@ -16,10 +16,22 @@ internal enum Controls : uint
     Start1 = 64,
     Start2 = 128,
     Coin = 256,
-    Fire3 = 1 << 18,
     InvadersEgg1 = 1 << 12,
     InvadersEgg2 = 1 << 13,
-    InvadersTilt = 1 << 14
+    InvadersTilt = 1 << 14,
+    Fire3 = 1 << 18,
+    Player2Up = 1 << 19,
+    Player2Down = 1 << 20,
+    Player2Left = 1 << 21,
+    Player2Right = 1 << 22,
+    Player2Fire = 1 << 23,
+    Player2Fire2 = 1 << 24,
+    Player3Up = 1 << 25,
+    Player3Down = 1 << 26,
+    Player3Left = 1 << 27,
+    Player3Right = 1 << 28,
+    Player3Fire = 1 << 29,
+    Player3Fire2 = 1 << 30
 }
 
 internal interface IGameBoard
@@ -36,18 +48,28 @@ internal sealed record GameDefinition(
     double FrameRate, RomChip[] Chips, Func<IReadOnlyDictionary<string, byte[]>, IGameBoard> Boot,
     string? Backdrop = null)
 {
+    public float? DisplayAspect { get; init; }
+    public float DisplayScale { get; init; } = 1;
+    public GameDefinition? AlternateRomSet { get; init; }
     public uint DefaultDips { get; init; }
     public DipSwitch[] DipSwitches { get; init; } = [];
 }
 
 internal static class Cabinet
 {
+    private const Controls GameControls = Controls.Up | Controls.Down | Controls.Left | Controls.Right |
+        Controls.Fire | Controls.Fire2 | Controls.Fire3 | Controls.Start1 | Controls.Start2 | Controls.Coin |
+        Controls.Player2Up | Controls.Player2Down | Controls.Player2Left | Controls.Player2Right |
+        Controls.Player2Fire | Controls.Player2Fire2 | Controls.Player3Up | Controls.Player3Down |
+        Controls.Player3Left | Controls.Player3Right | Controls.Player3Fire | Controls.Player3Fire2;
+
     public static readonly GameDefinition[] Games =
     [
         SpaceInvadersBoard.Game,
         Galaxian.GalaxianBoard.Game,
         PacMan.PacManBoard.Game,
         MoonCresta.MoonCrestaBoard.Game,
+        Berzerk.BerzerkBoard.Game,
         Phoenix.PhoenixBoard.Game,
         Scramble.ScrambleBoard.Game,
         Frogger.FroggerBoard.Game,
@@ -56,12 +78,18 @@ internal static class Cabinet
         Zaxxon.ZaxxonBoard.Game,
         MsPacMan.MsPacManBoard.Game,
         DigDug.DigDugBoard.Game,
+        MoonPatrol.MoonPatrolBoard.Game,
         DonkeyKongJr.DonkeyKongJrBoard.Game,
+        MarioBros.MarioBrosBoard.Game,
         PunchOut.PunchOutBoard.Game,
         BombJack.BombJackBoard.Game,
         Capcom1942.Board1942.Game,
+        KungFuMaster.KungFuMasterBoard.Game,
         Commando.CommandoBoard.Game,
-        Arkanoid.ArkanoidBoard.Game
+        Arkanoid.ArkanoidBoard.Game,
+        BubbleBobble.BubbleBobbleBoard.Game,
+        Rampage.RampageBoard.Game,
+        Defender.DefenderBoard.Game
     ];
 
     public static int Start(string[] args)
@@ -90,9 +118,19 @@ internal static class Cabinet
                 Console.Error.WriteLine($"Unknown game ID: {manifest}");
                 return 2;
             }
-            Console.WriteLine($"{game.Title} ({game.Revision}): {Path.Combine(roms, game.Id)}");
-            foreach (var chip in game.Chips)
-                Console.WriteLine($"{chip.Name,-20} {chip.Length,6} bytes  {chip.Sha1}{(chip.Required ? "" : "  optional")}");
+            PrintManifest(game);
+            if (game.AlternateRomSet is { } alternate)
+            {
+                Console.WriteLine();
+                PrintManifest(alternate);
+            }
+
+            void PrintManifest(GameDefinition set)
+            {
+                Console.WriteLine($"{set.Title} ({set.Revision}): {Path.Combine(roms, set.Id)}");
+                foreach (var chip in set.Chips)
+                    Console.WriteLine($"{chip.Name,-20} {chip.Length,6} bytes  {chip.Sha1}{(chip.Required ? "" : "  optional")}");
+            }
             return 0;
         }
 
@@ -103,7 +141,7 @@ internal static class Cabinet
             {
                 var status = RomFiles.Check(roms, game);
                 Console.WriteLine($"{game.Id,-10} {game.Title,-13} {status.Label}");
-                if (!status.Ready)
+                if (!status.Ready || status.Detail != game.Revision)
                     Console.WriteLine($"           {status.Detail}");
             }
             return 0;
@@ -139,6 +177,7 @@ internal static class Cabinet
         int selected = 0;
         uint previous = 0;
         IGameBoard? board = null;
+        GameDefinition? runningGame = null;
         IReadOnlyDictionary<string, byte[]>? gameRoms = null;
         uint dipSettings = 0;
         HighScoreSave? highScores = null;
@@ -190,10 +229,10 @@ internal static class Cabinet
                     GameDefinition game = Games[selected];
                     try
                     {
-                        gameRoms = RomFiles.Load(roms, game);
+                        gameRoms = RomFiles.Load(roms, game, out runningGame);
                         dipSettings = game.DefaultDips;
                         sdl.SetGame(game);
-                        StartBoard(game, gameRoms);
+                        StartBoard(runningGame, gameRoms);
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
@@ -208,6 +247,7 @@ internal static class Cabinet
                 highScores = null;
                 board = null;
                 gameRoms = null;
+                runningGame = null;
                 paused = false;
                 sdl.CloseDipSwitches();
                 sdl.ClearAudio();
@@ -221,7 +261,7 @@ internal static class Cabinet
                 {
                     dipSettings = sdl.DipSettings;
                     sdl.CloseDipSwitches();
-                    StartBoard(game, gameRoms!);
+                    StartBoard(runningGame!, gameRoms!);
                 }
                 else
                 {
@@ -243,7 +283,7 @@ internal static class Cabinet
                 bool gamePaused = paused || sdl.DipSwitchesOpen;
                 if (!gamePaused)
                 {
-                    Controls input = (Controls)(buttons & (0x1ff | (uint)Controls.Fire3));
+                    Controls input = (Controls)buttons & GameControls;
                     if (board is SpaceInvadersBoard)
                         input |= (Controls)keys & (Controls.InvadersEgg1 | Controls.InvadersEgg2 | Controls.InvadersTilt);
                     board.RunFrame(input);

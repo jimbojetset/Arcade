@@ -42,3 +42,16 @@ Each prompt used this format, with the title and treatment below.
 The built-in ImageGen prompt for **Punch-Out!!** was:
 
 > Use case: logo-brand. Asset type: transparent title plate for a personal retro arcade emulator menu. Create a distinctive original wordmark that reads exactly "PUNCH-OUT!!" in one line for a tiny wide arcade banner. Take visual cues from a 1984 arcade boxing sign: heavyweight squared-off block letters with clipped corners, a topline of bright burnt orange over scarlet lower faces, bold charcoal outlines, restrained white four-point highlights and a short dark offset shadow. Give the first P and the O slightly taller faces, and draw both exclamation marks clearly. Invent new letter contours, original proportions and fresh placement of the highlights. Crisp flat screen-print inks with a bit of period sign-painter character, high readability when scaled to 420 x 100 px. Extra-wide landscape layout centered on true transparent background, close crop with breathing room. Exact text and only the text, no other logos, manufacturer name, characters, gloves, frame, game screenshot, credit line, or watermark.
+
+## Landscape banners
+
+The original Bubble Bobble banner was restored. The six new PNGs use transparent title lettering from the built-in ImageGen tool. The prompts asked for the exact game title, original letter contours, flat inks and a transparent background, with these treatments.
+
+| Banner | Title treatment | Gameplay reference |
+| --- | --- | --- |
+| BERZERK | Slanted red and orange letters with pale highlights and a navy extrusion | [Arcade frame](https://adb.arcadeitalia.net/media/mame.current/ingames/berzerk.png) |
+| MOON PATROL | Oblique cyan and white lettering with violet depth and yellow highlights | [Arcade frame](https://adb.arcadeitalia.net/media/mame.current/ingames/mpatrol.png) |
+| MARIO BROS. | Gold cartoon lettering with navy and red outlines | [Arcade frame](https://adb.arcadeitalia.net/media/mame.current/ingames/mario.png) |
+| KUNG-FU MASTER | Gold brush lettering with red edging and charcoal shadows | [Arcade frame](https://adb.arcadeitalia.net/media/mame.current/ingames/kungfum.png) |
+| RAMPAGE | Rough red and orange lettering with white highlights and indigo shadows | [Arcade frame](https://adb.arcadeitalia.net/media/mame.current/ingames/rampage.png) |
+| DEFENDER | Angular sky-blue lettering with orange and yellow trim | [SAM Coupé frame](https://www.worldofsam.org/products/defender/) |

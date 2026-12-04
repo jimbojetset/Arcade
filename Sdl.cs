@@ -8,8 +8,11 @@ internal sealed unsafe partial class Sdl : IDisposable
     public const int Up = 0, Down = 1, Left = 2, Right = 3, Enter = 9, Escape = 10, Refresh = 11, Pause = 15, Screenshot = 16, ToggleScanlines = 17;
     private const string Library = "SDL3", CabinetTitle = "Arcade";
     private const ulong WindowFullscreen = 0x1, WindowBorderless = 0x10, WindowResizable = 0x20;
-    private const int MenuWidth = 880, MenuHeight = 808;
-    private const int KeyC = 6, KeyS = 22, KeyF1 = 58, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
+    private const int MenuColumnGap = 32, MenuTop = 16, MenuRowStride = MenuBanners.Height + 8;
+    private const int MenuGridWidth = MenuBanners.Columns * MenuBanners.Width + (MenuBanners.Columns - 1) * MenuColumnGap;
+    private const int MenuWidth = MenuGridWidth + 48, MenuHeight = MenuTop + MenuBanners.Rows * MenuRowStride + 18;
+    private const int KeyA = 4, KeyC = 6, KeyD = 7, KeyF = 9, KeyG = 10, KeyI = 12, KeyJ = 13, KeyK = 14, KeyL = 15;
+    private const int KeyO = 18, KeyS = 22, KeyU = 24, KeyW = 26, KeyF1 = 58, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
     private const uint Argb8888 = 0x16362004;
     private const uint AlphaBlend = 1;
     private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
@@ -126,6 +129,18 @@ internal sealed unsafe partial class Sdl : IDisposable
             keys |= 1u << ToggleScanlines;
         if (KeyDown(KeyC))
             keys |= (uint)Controls.Fire3;
+        if (KeyDown(KeyW)) keys |= (uint)Controls.Player2Up;
+        if (KeyDown(KeyS) && !screenshotChord) keys |= (uint)Controls.Player2Down;
+        if (KeyDown(KeyA)) keys |= (uint)Controls.Player2Left;
+        if (KeyDown(KeyD)) keys |= (uint)Controls.Player2Right;
+        if (KeyDown(KeyF)) keys |= (uint)Controls.Player2Fire;
+        if (KeyDown(KeyG)) keys |= (uint)Controls.Player2Fire2;
+        if (KeyDown(KeyI)) keys |= (uint)Controls.Player3Up;
+        if (KeyDown(KeyK)) keys |= (uint)Controls.Player3Down;
+        if (KeyDown(KeyJ)) keys |= (uint)Controls.Player3Left;
+        if (KeyDown(KeyL)) keys |= (uint)Controls.Player3Right;
+        if (KeyDown(KeyU)) keys |= (uint)Controls.Player3Fire;
+        if (KeyDown(KeyO)) keys |= (uint)Controls.Player3Fire2;
         return keys;
     }
 
@@ -263,6 +278,14 @@ internal sealed unsafe partial class Sdl : IDisposable
         float scale = Math.Min((float)width / nativeWidth, (float)height / nativeHeight);
         int screenWidth = (int)MathF.Round(scale * nativeWidth);
         int screenHeight = (int)MathF.Round(scale * nativeHeight);
+        if (game.DisplayAspect is float aspect)
+        {
+            screenHeight = Math.Min(height, (int)MathF.Round(width / aspect));
+            screenWidth = Math.Min(width, (int)MathF.Round(screenHeight * aspect));
+        }
+        screenWidth = (int)MathF.Round(screenWidth * game.DisplayScale);
+        screenHeight = (int)MathF.Round(screenHeight * game.DisplayScale);
+        scale = Math.Min((float)screenWidth / nativeWidth, (float)screenHeight / nativeHeight);
         var screen = new Rect((width - screenWidth) / 2, (height - screenHeight) / 2,
             screenWidth, screenHeight);
         var rect = game.Rotation switch
@@ -379,14 +402,12 @@ internal sealed unsafe partial class Sdl : IDisposable
         SDL_RenderClear(renderer);
 
         const int width = MenuBanners.Width, height = MenuBanners.Height;
-        const int gap = 32, gridTop = 16, rowStride = height + 8;
-        const int gridWidth = MenuBanners.Columns * width + (MenuBanners.Columns - 1) * gap;
-        const int gridLeft = (MenuWidth - gridWidth) / 2;
+        const int gridLeft = (MenuWidth - MenuGridWidth) / 2;
 
         for (int i = 0; i < games.Length; i++)
         {
-            int x = gridLeft + i % MenuBanners.Columns * (width + gap);
-            int y = gridTop + i / MenuBanners.Columns * rowStride;
+            int x = gridLeft + i % MenuBanners.Columns * (width + MenuColumnGap);
+            int y = MenuTop + i / MenuBanners.Columns * MenuRowStride;
             uint accent = MenuBanners.Accent(games[i].Id);
             if (i == selected)
             {
@@ -416,9 +437,9 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (!status[selected].Ready)
         {
             string detail = message ?? status[selected].Detail;
-            const int maxChars = gridWidth / 8;
+            const int maxChars = MenuGridWidth / 8;
             int rows = (games.Length + MenuBanners.Columns - 1) / MenuBanners.Columns;
-            Text(gridLeft, gridTop + rows * rowStride,
+            Text(gridLeft, MenuTop + rows * MenuRowStride,
                 detail.Length > maxChars ? detail[..(maxChars - 3)] + "..." : detail, 0xeab89a);
         }
 

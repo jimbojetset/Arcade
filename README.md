@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for 18 arcade games, built with .NET 10 and SDL 3 around a shared Z80 core.
+Arcade is a desktop emulator for 25 games, built with .NET 10 and SDL 3 around a shared Z80 core.
 
 ## Getting started
 
@@ -12,19 +12,19 @@ If Arcade cannot find SDL, set `ARCADE_SDL3` to the full path to the SDL library
 
 ## Games
 
-The menu reads left to right, then top to bottom, in original release order. ROM guides identify the target sets for the expansion.
+The menu has three columns and room for nine rows. It reads left to right, then top to bottom, in release order. Defender is listed by the original release of the SAM Coupé port.
 
-| Left | Right |
-| --- | --- |
-| [Space Invaders](ROMs/invaders/README.md) | [Galaxian](ROMs/galaxian/README.md) |
-| [Pac-Man](ROMs/pacman/README.md) | [Moon Cresta](ROMs/mooncrst/README.md) |
-| [Phoenix](ROMs/falconz/README.md) | [Scramble](ROMs/scramble/README.md) |
-| [Frogger](ROMs/frogger/README.md) | [Donkey Kong](ROMs/dkong/README.md) |
-| [Galaga](ROMs/galaga/README.md) | [Zaxxon](ROMs/zaxxon/README.md) |
-| [Ms. Pac-Man](ROMs/mspacman/README.md) | [Dig Dug](ROMs/digdug/README.md) |
-| [Donkey Kong Jr.](ROMs/dkongjr/README.md) | [Punch-Out!!](ROMs/punchout/README.md) |
-| [Bomb Jack](ROMs/bombjack/README.md) | [1942](ROMs/1942/README.md) |
-| [Commando](ROMs/commando/README.md) | [Arkanoid](ROMs/arkanoid/README.md) |
+| Left | Centre | Right |
+| --- | --- | --- |
+| [Space Invaders](ROMs/invaders/README.md) | [Galaxian](ROMs/galaxian/README.md) | [Pac-Man](ROMs/pacman/README.md) |
+| [Moon Cresta](ROMs/mooncrst/README.md) | [Berzerk](ROMs/berzerk/README.md) | [Phoenix](ROMs/falconz/README.md) |
+| [Scramble](ROMs/scramble/README.md) | [Frogger](ROMs/frogger/README.md) | [Donkey Kong](ROMs/dkong/README.md) |
+| [Galaga](ROMs/galaga/README.md) | [Zaxxon](ROMs/zaxxon/README.md) | [Ms. Pac-Man](ROMs/mspacman/README.md) |
+| Dig Dug | [Moon Patrol](ROMs/mpatrol/README.md) | [Donkey Kong Jr.](ROMs/dkongjr/README.md) |
+| [Mario Bros.](ROMs/mario/README.md) | [Punch-Out!!](ROMs/punchout/README.md) | [Bomb Jack](ROMs/bombjack/README.md) |
+| [1942](ROMs/1942/README.md) | [Kung-Fu Master](ROMs/kungfum/README.md) | [Commando](ROMs/commando/README.md) |
+| [Arkanoid](ROMs/arkanoid/README.md) | [Bubble Bobble](ROMs/bublbobl/README.md) | [Rampage](ROMs/rampage/README.md) |
+| [Defender](ROMs/defender/README.md) |  |  |
 
 Zaxxon synthesizes its sound effects when [WAV sound samples](ROMs/zaxxon/README.md) are unavailable.
 
@@ -52,6 +52,8 @@ Arcade saves each game's scores and ranking tables automatically. Names are save
 Use a joystick's stick or directional hat to move in the menu and in games. Press its first button to launch the highlighted game. Its first three buttons act as `Z`, `X`, and `C`. On an SDL-mapped gamepad, use the left stick or D-pad to move and the bottom, right, and left face buttons for those actions. Use the keyboard for coin and player start.
 
 Arkanoid uses left and right to turn the spinner. In Commando, use Z to fire and X to throw grenades. In Bomb Jack, use Z to jump. In Phoenix, use Z to fire and X to raise the shield. In Punch-Out!!, use Z and X to punch, C for the knockout punch, and 1 or Z to start after inserting a coin. The scoreboard appears above the ring.
+
+Mario Bros., Bubble Bobble and Rampage also take player-two input on **WASD** and **F/G**. In Rampage, player three uses **IJKL** and **U/O**. In Rampage, Player 1 punches with Z and jumps with X. After inserting a coin, press 1 or X to start as George. Other players join with their jump button. [Defender controls and disk setup](ROMs/defender/README.md)
 
 F1 pauses the game and opens its DIP switches. Use the on-screen arrows to change a setting. Press F1 again or close that window to apply the settings and restart the game. Returning to the Arcade menu or quitting restores the default switch settings for the next launch.
 

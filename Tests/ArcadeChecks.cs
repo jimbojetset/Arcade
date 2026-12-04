@@ -13,6 +13,7 @@ internal static class ArcadeChecks
         foreach (var game in Cabinet.Games)
             DrawTile(game);
         DipSwitchWiring();
+        LandscapeSoundAndStorage();
         GalagaCocktailCharacters();
         PhoenixVideoPages();
         PunchOutMonitorAndInputs();
@@ -29,6 +30,7 @@ internal static class ArcadeChecks
         DonkeyKongDac();
         DonkeyKongSoundPins();
         DonkeyKongJrSoundBank();
+        MarioDac();
         CommandoInterruptsAndSound();
         CommandoFmPrescaler();
         BombJackInterruptsAndSound();
@@ -42,14 +44,21 @@ internal static class ArcadeChecks
 
     private static void MenuNavigation()
     {
-        string[] order = ["invaders", "galaxian", "pacman", "mooncrst", "falconz", "scramble", "frogger",
-            "dkong", "galaga", "zaxxon", "mspacman", "digdug", "dkongjr", "punchout", "bombjack", "1942", "commando", "arkanoid"];
+        string[] order = ["invaders", "galaxian", "pacman", "mooncrst", "berzerk", "falconz", "scramble",
+            "frogger", "dkong", "galaga", "zaxxon", "mspacman", "digdug", "mpatrol", "dkongjr", "mario",
+            "punchout", "bombjack", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage", "defender"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
-        Check(Move(0, Sdl.Right) == 1 && Move(1, Sdl.Left) == 0, "menu moves between columns");
-        Check(Move(1, Sdl.Down) == 3 && Move(3, Sdl.Up) == 1, "menu moves within a column");
-        Check(Move(1, Sdl.Up) == 17 && Move(17, Sdl.Down) == 1, "menu wraps vertically");
-        Check(Move(0, Sdl.Left) == 0 && Move(17, Sdl.Right) == 17, "menu horizontal edges");
-        Check(Cabinet.MoveMenuSelection(16, 17, 1u << Sdl.Right) == 16, "menu skips empty slot");
+        Check(MenuBanners.Columns == 3 && MenuBanners.Rows == 9, "menu reserves three columns and nine rows");
+        Check(MenuBanners.Width == 400 && MenuBanners.Height == 78, "menu preserves banner size");
+        Check(Move(0, Sdl.Right) == 1 && Move(1, Sdl.Right) == 2 && Move(2, Sdl.Left) == 1,
+            "menu moves across all three columns");
+        Check(Move(1, Sdl.Down) == 4 && Move(4, Sdl.Up) == 1, "menu moves within a column");
+        Check(Move(1, Sdl.Up) == 22 && Move(22, Sdl.Down) == 1, "menu wraps at the last populated row");
+        Check(Move(3, Sdl.Left) == 3 && Move(2, Sdl.Right) == 2, "menu stays within the row at horizontal edges");
+        Check(Cabinet.MoveMenuSelection(16, 17, 1u << Sdl.Right) == 16 &&
+            Cabinet.MoveMenuSelection(2, 17, 1u << Sdl.Up) == 14, "menu skips empty slots in a partial row");
+        Check(Cabinet.MoveMenuSelection(2, 27, 1u << Sdl.Up) == 26 &&
+            Cabinet.MoveMenuSelection(26, 27, 1u << Sdl.Down) == 2, "menu wraps across nine full rows");
 
         static int Move(int selected, int direction) =>
             Cabinet.MoveMenuSelection(selected, Cabinet.Games.Length, 1u << direction);
@@ -134,6 +143,13 @@ internal static class ArcadeChecks
         CheckPins("punchout", 0x8f2d, bus => bus.ReadPort(0x02), 0x2d);
         CheckPins("punchout", 0x8f2d, bus => bus.ReadPort(0x03), 0x9f);
 
+        CheckPins("berzerk", 0x80007c40, bus => bus.ReadPort(0x61), 0x40);
+        CheckPins("berzerk", 0x80007c40, bus => bus.ReadPort(0x60), 0x7c);
+        CheckPins("mpatrol", 0xfdff, bus => bus.ReadMemory(0xd003), 0xff);
+        CheckPins("mario", 0x102, bus => bus.ReadMemory(0x7c00), 0x80);
+        CheckPins("kungfum", 0x7dff, bus => bus.ReadPort(4), 0x7d);
+        CheckPins("rampage", 0x20fd, bus => bus.ReadPort(3), 0xfd);
+
         var galaga = Game("galaga");
         var bonus = galaga.DipSwitches.Single(dip => dip.Name == "Bonus Life");
         Check(bonus.Options(galaga.DefaultDips).Single(choice => choice.Bits == 0x10).Label.Contains("70K"),
@@ -150,6 +166,89 @@ internal static class ArcadeChecks
             Check(read((IZ80Bus)board) == expected, $"{id} applies switch bits at the hardware pins");
             var fresh = game.Boot(Regions(game));
             Check(read((IZ80Bus)fresh) == factory, $"{id} boots with factory settings");
+        }
+    }
+
+    private static void LandscapeSoundAndStorage()
+    {
+        var berzerk = Game("berzerk");
+        var berzerkRegions = Regions(berzerk);
+        berzerkRegions["maincpu"][0] = 0x76;
+        var berzerkBoard = berzerk.Boot(berzerkRegions);
+        var berzerkBus = (IZ80Bus)berzerkBoard;
+        Check(berzerkBus.ReadMemory(0x3800) == 0xff && berzerkBus.ReadMemory(0x3fff) == 0xff &&
+            berzerkBus.ReadPort(0x65) == 0x7e, "Berzerk passes boot checks with an empty ROM socket and idle bookkeeping switches");
+        berzerkBus.WriteMemory(0x4301, 0x42);
+        berzerkBus.WriteMemory(0x4302, 0x37);
+        berzerkBoard.RunFrame(Controls.None);
+        Check(berzerkBoard.HighScores!.ReadHighScores()[1] == 0x37, "Berzerk saves the score table from hidden video RAM");
+
+        var rampage = Game("rampage");
+        var regions = Regions(rampage);
+        new byte[] { 0x3e, 0x20, 0xd3, 6, 0x76 }.CopyTo(regions["maincpu"], 0);
+        WriteSoundRom(0, [0, 7, 0xff, 0xf0, 0, 0, 1, 0]);
+        WriteSoundRom(0x70, [0, 0, 1, 0x40]);
+        WriteSoundRom(0x100,
+        [
+            0x13, 0xfc, 0, 0xff, 0, 6, 0, 0,
+            0x13, 0xfc, 0, 5, 0, 6, 0, 4,
+            0x46, 0xfc, 0, 0,
+            0x2e, 0x7c, 0, 6, 0, 8,
+            0x60, 0xfe
+        ]);
+        WriteSoundRom(0x140, [0x0a, 0x39, 0, 0xc0, 0, 6, 0, 0, 0x4e, 0x73]);
+        var board = rampage.Boot(regions);
+        var input = (IZ80Bus)board;
+        board.RunFrame(Controls.Player2Up | Controls.Player3Fire);
+        Check((input.ReadPort(2) & 1) == 0 && (input.ReadPort(4) & 16) == 0, "Rampage player control banks");
+        input.WritePort(6, 0x21);
+        board.RunFrame(Controls.Start1);
+        Check(board.Audio.ToArray().Any(sample => sample > 100), "Rampage sound IRQ uses the supervisor stack when user A7 points at the PIA");
+        Check(input.ReadPort(1) == 0xdf, "Rampage Player 1 start presses Jump");
+        board.RunFrame(Controls.Fire2);
+        Check(input.ReadPort(1) == 0xdf, "Rampage action button 2 presses Jump");
+        board.RunFrame(Controls.Fire);
+        Check(input.ReadPort(1) == 0xef, "Rampage action button 1 presses Punch");
+        input.WritePort(6, 0x20);
+        input.WritePort(6, 0x21);
+        board.RunFrame(Controls.None);
+        Check(board.Audio.ToArray().Any(sample => sample < -100), "Rampage sound IRQ returns and accepts the next command");
+
+        var defender = Game("defender");
+        regions = Regions(defender);
+        regions["floppy"][80 * 512] = 0x13;
+        var sam = defender.Boot(regions);
+        var bus = (IZ80Bus)sam;
+        bus.WritePort(0xe3, 4);
+        bus.WritePort(0xe0, 0x1b);
+        bus.WritePort(0xe2, 1);
+        bus.WritePort(0xe0, 0x80);
+        bus.ReadPort(0xe0);
+        bus.ReadPort(0xe0);
+        Check((bus.ReadPort(0xe0) & 3) == 3 && bus.ReadPort(0xe3) == 0x13, "SAM reads the boot sector");
+        WriteClock(bus, 14, (byte)'S');
+        WriteClock(bus, 15, (byte)'D');
+        WriteClock(bus, 16, (byte)'A');
+        WriteClock(bus, 91, 0x23);
+        var saved = sam.HighScores!.ReadHighScores();
+        var fresh = defender.Boot(regions);
+        Check(saved.Length == 78 && fresh.HighScores!.TryRestoreHighScores(saved), "Defender restores Dallas score bytes");
+        ((IZ80Bus)fresh).WritePort(0xef, 16);
+        Check(((IZ80Bus)fresh).ReadPort(0x1ef) == 'A', "Defender score initials reappear on the Dallas bus");
+
+        static void WriteClock(IZ80Bus bus, byte address, byte value)
+        {
+            bus.WritePort(0xef, address);
+            bus.WritePort(0x1ef, value);
+        }
+
+        void WriteSoundRom(int offset, ReadOnlySpan<byte> program)
+        {
+            for (int i = 0; i < program.Length; i++)
+            {
+                int address = offset + i;
+                regions[(address & 1) == 0 ? "sound_even" : "sound_odd"][address >> 1] = program[i];
+            }
         }
     }
 
@@ -370,6 +469,43 @@ internal static class ArcadeChecks
                 roms["proms"][0x22] = 1;
                 x = 16;
                 break;
+            case "berzerk":
+                new byte[] { 0x3e, 9, 0x32, 0, 0x81, 0x3e, 8, 0x32, 0, 0x44, 0x76 }
+                    .CopyTo(roms["maincpu"], 0);
+                x = 4;
+                break;
+            case "mpatrol":
+                PutTile(0x8041);
+                roms["tx"][14] = 0x80;
+                roms["tx_pal"][1] = 7;
+                x = 16 * game.Width;
+                break;
+            case "mario":
+                PutTile(0x7480);
+                Array.Fill(roms["proms"], (byte)255);
+                roms["proms"][65] = 31;
+                roms["gfx1"][9] = 0x80;
+                break;
+            case "kungfum":
+                PutTile(0xd010);
+                roms["gfx1"][8] = 0x80;
+                roms["chr_color_proms"][1] = 15;
+                break;
+            case "rampage":
+                new byte[] { 0x3e, 1, 0x32, 0, 0xf0, 0x3e, 0xc0, 0x32, 0x63, 0xec, 0x76 }
+                    .CopyTo(roms["maincpu"], 0);
+                roms["gfx1"][16] = 0x80;
+                roms["gfx1"][0x4010] = 0xc0;
+                break;
+            case "bublbobl":
+                roms["maincpu"][0] = 0x76;
+                expectedPixel = 0xff000000;
+                break;
+            case "defender":
+                new byte[] { 0x01, 0xf8, 0x01, 0x3e, 0x22, 0xed, 0x79, 0x3e, 0x60, 0xd3, 0xfc,
+                    0x3e, 0, 0xd3, 0xfb, 0x3e, 0x10, 0x32, 0, 0x80, 0x76 }.CopyTo(roms["firmware"], 0);
+                expectedPixel = 0xffda0000;
+                break;
             default: throw new InvalidOperationException($"Missing fixture for {game.Id}");
         }
         IGameBoard board = game.Boot(roms);
@@ -377,6 +513,12 @@ internal static class ArcadeChecks
         Check(board.Pixels.Length == game.Width * game.Height, $"{game.Id} framebuffer dimensions");
         Check(board.Pixels[x] == expectedPixel, $"{game.Id} Z80-to-video write, got {board.Pixels[x]:X8}");
         Check(board.Audio.Length == (int)(48_000 / game.FrameRate), $"{game.Id} audio frame length");
+        if (game.Id == "mpatrol")
+        {
+            ((IZ80Bus)board).WriteMemory(0xd001, 1);
+            board.RunFrame(Controls.None);
+            Check(board.Pixels[^(x + 1)] == expectedPixel, "Moon Patrol flips the score panel within the visible raster");
+        }
 
         void PutTile(ushort address)
         {
@@ -632,6 +774,35 @@ internal static class ArcadeChecks
         for (int i = 0; i < 8; i++) tone.RunFrame(Controls.None);
         Check(Math.Abs(tone.Audio[42] - tone.Audio[66]) > 500, "Galaxian VOL2 adds the counter's divide-by-16 tap");
         Check(Math.Abs(tone.Audio[42] - tone.Audio[90]) < 25, "Galaxian VOL2 waveform repeats after sixteen ticks");
+    }
+
+    private static void MarioDac()
+    {
+        var rom = new byte[0x1000];
+        byte[] main = [0x9a, 0xdf, 0x27, 0xe3, 0x90, 0x05, 0x04, 0x06];
+        byte[] interrupt = [0x23, 0x20, 0x90, 0x93];
+        main.CopyTo(rom, 0x800);
+        interrupt.CopyTo(rom, 3);
+        rom[0x300] = 0x60;
+        rom[0xb00] = 0xff;
+
+        var sound = new Arcade.MarioBros.MarioSound(rom);
+        short sample = 0;
+        for (int i = 0; i < 128; i++) sample = sound.Sample();
+        Check(sample is < -10_000 and > -11_000, "Mario Bros. MOVP3 reads the external ROM in bank zero");
+
+        sound.Interrupt = true;
+        sound.Sample();
+        sound.Interrupt = false;
+        for (int i = 0; i < 128; i++) sample = sound.Sample();
+        Check(sample is < -3_000 and > -4_000, "Mario Bros. sound interrupt writes the DAC from bank zero");
+
+        byte[] carrier = [0x23, 0, 0x90, 0x23, 255, 0x90, 0x04, 0x00];
+        carrier.CopyTo(rom, 0x800);
+        sound = new Arcade.MarioBros.MarioSound(rom);
+        for (int i = 0; i < 48_000; i++) sound.Sample();
+        for (int i = 0; i < 128; i++)
+            Check(Math.Abs((int)sound.Sample()) < 40, "Mario Bros. DAC suppresses ultrasonic switching");
     }
 
     private static void DonkeyKongDac()
@@ -976,6 +1147,23 @@ internal static class ArcadeChecks
             Check(RomFiles.Check(root.FullName, game).Ready, "ZIP ROM");
             File.WriteAllBytes(archive, [1, 2, 3, 4]);
             Check(RomFiles.Check(root.FullName, game).Label == "Invalid ROMs", "bad ZIP rejected");
+
+            File.Delete(archive);
+            byte[] olderProgram = [1, 2, 4, 4];
+            var older = game with
+            {
+                Revision = "Earlier revision",
+                Chips = [new("older.bin", 4, Convert.ToHexString(SHA1.HashData(olderProgram)), "program", 2)]
+            };
+            game = game with { AlternateRomSet = older };
+            File.WriteAllBytes(Path.Combine(folder, "older.bin"), olderProgram);
+            var fallback = RomFiles.Load(root.FullName, game, out var revision);
+            Check(revision == older && fallback["program"].AsSpan(2).SequenceEqual(olderProgram),
+                "ROM fallback reports the validated revision");
+            Check(RomFiles.Check(root.FullName, game).Detail == older.Revision, "ROM status identifies alternate revisions");
+            File.WriteAllBytes(path, source);
+            RomFiles.Load(root.FullName, game, out revision);
+            Check(revision == game, "valid primary ROM set takes precedence");
         }
         finally
         {

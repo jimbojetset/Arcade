@@ -14,8 +14,8 @@ internal static class RomFiles
     {
         try
         {
-            _ = Load(root, game, includeSamples: false);
-            return new(true, "Ready", game.Revision);
+            _ = Load(root, game, out GameDefinition selected, includeSamples: false);
+            return new(true, "Ready", selected.Revision);
         }
         catch (FileNotFoundException ex)
         {
@@ -31,7 +31,25 @@ internal static class RomFiles
         }
     }
 
-    public static IReadOnlyDictionary<string, byte[]> Load(string root, GameDefinition game, bool includeSamples = true)
+    public static IReadOnlyDictionary<string, byte[]> Load(string root, GameDefinition game, bool includeSamples = true) =>
+        Load(root, game, out _, includeSamples);
+
+    public static IReadOnlyDictionary<string, byte[]> Load(string root, GameDefinition game, out GameDefinition selected,
+        bool includeSamples = true)
+    {
+        selected = game;
+        try
+        {
+            return LoadSet(root, game, includeSamples);
+        }
+        catch (IOException) when (game.AlternateRomSet is not null)
+        {
+            selected = game.AlternateRomSet;
+            return LoadSet(root, selected, includeSamples);
+        }
+    }
+
+    private static IReadOnlyDictionary<string, byte[]> LoadSet(string root, GameDefinition game, bool includeSamples)
     {
         string folder = Path.Combine(root, game.Id);
         string archivePath = Path.Combine(folder, game.Id + ".zip");
