@@ -1,12 +1,19 @@
 # Arcade
 
-Arcade is a desktop emulator for 26 games, built with .NET 10 and SDL 3 around a shared Z80 core.
+Arcade is a desktop emulator for 27 games, built with .NET 10 and SDL 3 using shared Z80 and 6502 CPU cores.
 
 ## Getting started
 
 1. Install the .NET 10 SDK and SDL 3.4 or later. On macOS with Homebrew, run `brew install sdl3`. [SDL 3 Homebrew formula](https://formulae.brew.sh/formula/sdl3)
 2. Place your ROM files in the matching game folder under `ROMs/`. The linked game guides list the supported release, filenames, and ZIP name.
 3. From the Arcade project folder, run `dotnet run` to open the cabinet menu.
+
+Add `--windowed` to start in a resizable desktop window. It also works when launching a game directly.
+
+```sh
+dotnet run -- --windowed
+dotnet run -- --windowed -g asteroids
+```
 
 If Arcade cannot find SDL, set `ARCADE_SDL3` to the full path to the SDL library. Run `dotnet run -- --list` to check which ROM sets are ready.
 
@@ -23,15 +30,15 @@ The menu has three columns and room for nine rows. It reads left to right, then 
 
 | Left | Centre | Right |
 | --- | --- | --- |
-| [Space Invaders](ROMs/invaders/README.md) | [Galaxian](ROMs/galaxian/README.md) | [Pac-Man](ROMs/pacman/README.md) |
-| [Moon Cresta](ROMs/mooncrst/README.md) | [Berzerk](ROMs/berzerk/README.md) | [Phoenix](ROMs/falconz/README.md) |
-| [Defender](ROMs/defender/README.md) | [Scramble](ROMs/scramble/README.md) | [Frogger](ROMs/frogger/README.md) |
-| [Donkey Kong](ROMs/dkong/README.md) | [Galaga](ROMs/galaga/README.md) | [Zaxxon](ROMs/zaxxon/README.md) |
-| [Ms. Pac-Man](ROMs/mspacman/README.md) | Dig Dug | [Moon Patrol](ROMs/mpatrol/README.md) |
-| [Donkey Kong Jr.](ROMs/dkongjr/README.md) | [Mario Bros.](ROMs/mario/README.md) | [Elevator Action](ROMs/elevator/README.md) |
-| [Punch-Out!!](ROMs/punchout/README.md) | [Bomb Jack](ROMs/bombjack/README.md) | [1942](ROMs/1942/README.md) |
-| [Kung-Fu Master](ROMs/kungfum/README.md) | [Commando](ROMs/commando/README.md) | [Arkanoid](ROMs/arkanoid/README.md) |
-| [Bubble Bobble](ROMs/bublbobl/README.md) | [Rampage](ROMs/rampage/README.md) |  |
+| [Space Invaders](ROMs/invaders/README.md) | [Galaxian](ROMs/galaxian/README.md) | [Asteroids](ROMs/asteroid/README.md) |
+| [Pac-Man](ROMs/pacman/README.md) | [Moon Cresta](ROMs/mooncrst/README.md) | [Berzerk](ROMs/berzerk/README.md) |
+| [Phoenix](ROMs/falconz/README.md) | [Defender](ROMs/defender/README.md) | [Scramble](ROMs/scramble/README.md) |
+| [Frogger](ROMs/frogger/README.md) | [Donkey Kong](ROMs/dkong/README.md) | [Galaga](ROMs/galaga/README.md) |
+| [Zaxxon](ROMs/zaxxon/README.md) | [Ms. Pac-Man](ROMs/mspacman/README.md) | Dig Dug |
+| [Moon Patrol](ROMs/mpatrol/README.md) | [Donkey Kong Jr.](ROMs/dkongjr/README.md) | [Mario Bros.](ROMs/mario/README.md) |
+| [Elevator Action](ROMs/elevator/README.md) | [Punch-Out!!](ROMs/punchout/README.md) | [Bomb Jack](ROMs/bombjack/README.md) |
+| [1942](ROMs/1942/README.md) | [Kung-Fu Master](ROMs/kungfum/README.md) | [Commando](ROMs/commando/README.md) |
+| [Arkanoid](ROMs/arkanoid/README.md) | [Bubble Bobble](ROMs/bublbobl/README.md) | [Rampage](ROMs/rampage/README.md) |
 
 Zaxxon synthesizes its sound effects when [WAV sound samples](ROMs/zaxxon/README.md) are unavailable.
 
@@ -58,7 +65,7 @@ Arcade saves each game's scores and ranking tables automatically. Names are save
 
 Use a joystick's stick or directional hat to move in the menu and in games. Press its first button to launch the highlighted game. Its first three buttons act as `Z`, `X`, and `C`. On an SDL-mapped gamepad, use the left stick or D-pad to move and the bottom, right, and left face buttons for those actions. Use the keyboard for coin and player start.
 
-Arkanoid uses left and right to turn the spinner. The farther you tilt the analog stick, the faster the spinner turns. In Commando, use Z to fire and X to throw grenades. In Bomb Jack, use Z to jump. In Phoenix, use Z to fire and X to raise the shield. In Punch-Out!!, use Z and X to punch, C for the knockout punch, and 1 or Z to start after inserting a coin. The scoreboard appears above the ring. In Elevator Action, use Z to shoot and X to jump.
+Arkanoid uses left and right to turn the spinner. The farther you tilt the analog stick, the faster the spinner turns. In Commando, use Z to fire and X to throw grenades. In Bomb Jack, use Z to jump. In Phoenix, use Z to fire and X to raise the shield. In Punch-Out!!, use Z and X to punch, C for the knockout punch, and 1 or Z to start after inserting a coin. The scoreboard appears above the ring. In Elevator Action, use Z to shoot and X to jump. In Asteroids, use Left and Right to rotate, Z to fire, Up or X to thrust, and C for hyperspace.
 
 Mario Bros., Bubble Bobble and Rampage also take player-two input on **WASD** and **F/G**. In Rampage, player three uses **IJKL** and **U/O**. In Rampage, Player 1 punches with Z and jumps with X. After inserting a coin, press 1 or X to start as George. Other players join with their jump button. [Defender controls and disk setup](ROMs/defender/README.md)
 

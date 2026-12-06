@@ -46,12 +46,12 @@ internal sealed unsafe partial class Sdl : IDisposable
         return 0;
     }
 
-    public Sdl()
+    public Sdl(bool windowed = false)
     {
         if (!SDL_Init(0x20))
             throw Error("SDL video");
-        if (!SDL_CreateWindowAndRenderer(CabinetTitle, MenuWidth, MenuHeight,
-            WindowFullscreen | WindowBorderless | WindowResizable, out window, out renderer))
+        ulong flags = windowed ? WindowResizable : WindowFullscreen | WindowBorderless | WindowResizable;
+        if (!SDL_CreateWindowAndRenderer(CabinetTitle, MenuWidth, MenuHeight, flags, out window, out renderer))
         {
             var error = Error("SDL window");
             Dispose();
@@ -294,7 +294,7 @@ internal sealed unsafe partial class Sdl : IDisposable
             throw Error("SDL draw cabinet backdrop");
         if (!SDL_RenderTextureRotated(renderer, texture, 0, &rect, game.Rotation, &origin, 0))
             throw Error("SDL draw");
-        if (showScanlines && scale >= 2)
+        if (showScanlines && !game.VectorDisplay && scale >= 2)
             DrawScanlines(screen, 576, sideways);
         if (screenshot)
             SaveScreenshot(game.Id, screen);

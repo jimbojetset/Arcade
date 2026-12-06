@@ -56,8 +56,8 @@ internal static class ArcadeChecks
             Check(Cabinet.Start(["-G", "DeFeNdEr", "--roms", emptyRomRoot]) == 1 &&
                 output.ToString().Contains("defender.zip"), "direct launch matches a mixed-case switch and game ID");
             output.GetStringBuilder().Clear();
-            Check(Cabinet.Start(["--roms", emptyRomRoot, "-g", "dOnKeY kOnG"]) == 1 &&
-                output.ToString().Contains("dkong.zip"), "direct launch matches the display title");
+            Check(Cabinet.Start(["--roms", emptyRomRoot, "--WINDOWED", "-g", "dOnKeY kOnG"]) == 1 &&
+                output.ToString().Contains("dkong.zip"), "direct launch accepts the windowed switch and display title");
             output.GetStringBuilder().Clear();
             Check(Cabinet.Start(["-g", "unknown-game"]) == 2 &&
                 output.ToString().Contains("Unknown game"), "direct launch reports an unknown game");
@@ -73,7 +73,7 @@ internal static class ArcadeChecks
 
     private static void MenuNavigation()
     {
-        string[] order = ["invaders", "galaxian", "pacman", "mooncrst", "berzerk", "falconz", "defender",
+        string[] order = ["invaders", "galaxian", "asteroid", "pacman", "mooncrst", "berzerk", "falconz", "defender",
             "scramble",
             "frogger", "dkong", "galaga", "zaxxon", "mspacman", "digdug", "mpatrol", "dkongjr", "mario", "elevator",
             "punchout", "bombjack", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
@@ -558,6 +558,29 @@ internal static class ArcadeChecks
                 roms["tx_pal"][1] = 7;
                 x = 16 * game.Width;
                 break;
+            case "asteroid":
+                byte[] loadVectors = [0xa2, 0, 0xbd, 0, 0x50, 0x9d, 0, 0x40, 0xe8, 0xe0, 10, 0xd0, 0xf5,
+                    0x8d, 0, 0x30, 0x4c, 0x13, 0x68];
+                loadVectors.CopyTo(roms["maincpu"], 0x6803);
+                new byte[] { 0x00, 0xa2, 0x00, 0x02, 0, 0x90, 0x40, 0xf0, 0, 0xb0 }.CopyTo(roms["maincpu"], 0x5000);
+                roms["maincpu"][0x7ffc] = 0x03;
+                roms["maincpu"][0x7ffd] = 0x68;
+                roms["maincpu"][0x6900] = 0x40;
+                roms["maincpu"][0x7ffb] = 0x69;
+                byte[] prom = roms["dvg:prom"];
+                prom[0x80] = 9;
+                prom[0x89] = prom[0x82] = prom[0xab] = 13;
+                prom[0x8d] = prom[0xad] = prom[0xbd] = 12;
+                prom[0x8c] = prom[0xac] = 15;
+                prom[0x8f] = prom[0xaf] = 14;
+                prom[0x8e] = 10;
+                prom[0x8a] = 1;
+                prom[0x81] = 2;
+                prom[0xbc] = 8;
+                prom[0xae] = prom[0xb8] = 11;
+                prom.AsSpan(0x80, 16).CopyTo(prom.AsSpan(0x90, 16));
+                expectedPixel = 0xff000000;
+                break;
             case "elevator":
                 new byte[] { 0x3e, 1, 0x32, 0x40, 0xc4, 0x32, 0x08, 0x90,
                     0x3e, 0xfe, 0x32, 0x02, 0xd2, 0x3e, 0x3f, 0x32, 0x03, 0xd2,
@@ -597,8 +620,11 @@ internal static class ArcadeChecks
         IGameBoard board = game.Boot(roms);
         board.RunFrame(Controls.Coin | Controls.Start1 | Controls.Fire);
         Check(board.Pixels.Length == game.Width * game.Height, $"{game.Id} framebuffer dimensions");
-        Check(board.Pixels[x] == expectedPixel, $"{game.Id} Z80-to-video write, got {board.Pixels[x]:X8}");
+        Check(board.Pixels[x] == expectedPixel, $"{game.Id} CPU-to-video write, got {board.Pixels[x]:X8}");
         Check(board.Audio.Length == (int)(48_000 / game.FrameRate), $"{game.Id} audio frame length");
+        if (game.Id == "asteroid")
+            Check(board.Pixels[300 * game.Width + 415] != 0xff000000,
+                "Asteroids draws a vector from the 6502-written display list");
         if (game.Id == "mpatrol")
         {
             ((IZ80Bus)board).WriteMemory(0xd001, 1);
@@ -1287,7 +1313,9 @@ internal static class ArcadeChecks
         foreach (GameDefinition entry in Cabinet.Games)
             Check(File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "Banners", entry.Id + ".png")),
                 $"{entry.Title} marquee is copied to the runtime asset folder");
-        Cabinet.Run(Path.Combine(Path.GetTempPath(), "arcade-sdl-empty-sets"), frameLimit: 2);
+        string emptyRomRoot = Path.Combine(Path.GetTempPath(), "arcade-sdl-empty-sets");
+        Cabinet.Run(emptyRomRoot, frameLimit: 2);
+        Cabinet.Run(emptyRomRoot, frameLimit: 2, windowed: true);
         using var sdl = new Sdl();
         var game = Game("pacman");
         var board = game.Boot(Regions(game));

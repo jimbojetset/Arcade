@@ -63,3 +63,7 @@ The lettering draws on Taito America's 1983 upright marquee. The right side is a
 Built-in ImageGen prompt
 
 > Use case: logo-brand. Asset type: transparent original title lettering for a small arcade menu banner. Text exactly “ELEVATOR ACTION”. Stack ELEVATOR above ACTION. Based on the typography of Taito's early-1980s American cabinet, draw ELEVATOR in wide geometric capitals, and ACTION below in large connected hand-lettered italic script. Design fresh letter contours and a slightly different composition. Lemon yellow letter faces with narrow red-orange horizontal stripes in the lower portion of each letter, fine pale ivory keylines, bold black outline and slightly offset charcoal drop shadow. Clean flat screen print. Make both words legible at thumbnail size. Render just the lettering, centered with margin around it on a true transparent PNG. No scenery, figures, objects, cabinet, manufacturer logo, gameplay or extra text.
+
+## Asteroids
+
+The left side uses the full-height left section of Atari's 1979 upright marquee, including the title and surrounding cabinet artwork. The right side is a proportionally scaled crop of a gameplay frame captured in MAME from Atari's revision 4 ROM set. [Atari marquee](https://images.launchbox-app.com/f4bc58bd-8f2a-4103-9e76-b694a362653a.jpg)

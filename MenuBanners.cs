@@ -8,6 +8,7 @@ internal static class MenuBanners
     {
         "invaders" => 0xf4bc53,
         "pacman" => 0xffcf46,
+        "asteroid" => 0xffdf32,
         "galaxian" => 0x9d8dff,
         "frogger" => 0x8ee04f,
         "scramble" => 0xf679c4,

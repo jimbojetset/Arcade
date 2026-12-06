@@ -80,6 +80,7 @@ internal sealed record GameDefinition(
     string? Backdrop = null)
 {
     public float? DisplayAspect { get; init; }
+    public bool VectorDisplay { get; init; }
     public float DisplayScale { get; init; } = 1;
     public GameDefinition? AlternateRomSet { get; init; }
     public uint DefaultDips { get; init; }
@@ -98,6 +99,7 @@ internal static class Cabinet
     [
         SpaceInvadersBoard.Game,
         Galaxian.GalaxianBoard.Game,
+        Asteroids.AsteroidsBoard.Game,
         PacMan.PacManBoard.Game,
         MoonCresta.MoonCrestaBoard.Game,
         Berzerk.BerzerkBoard.Game,
@@ -127,7 +129,7 @@ internal static class Cabinet
     public static int Start(string[] args)
     {
         string roms = DefaultRomRoot();
-        bool list = false;
+        bool list = false, windowed = false;
         string? manifest = null, launch = null;
         for (int i = 0; i < args.Length; i++)
         {
@@ -135,10 +137,11 @@ internal static class Cabinet
             {
                 case "--roms" when i + 1 < args.Length: roms = Path.GetFullPath(args[++i]); break;
                 case "--list": list = true; break;
+                case "--windowed": windowed = true; break;
                 case "--manifest" when i + 1 < args.Length: manifest = args[++i]; break;
                 case "-g" when i + 1 < args.Length && !args[i + 1].StartsWith('-'): launch = args[++i]; break;
                 default:
-                    Console.Error.WriteLine("Usage: Arcade [--roms path] [--list | --manifest game-id | -g game]");
+                    Console.Error.WriteLine("Usage: Arcade [--roms path] [--windowed] [--list | --manifest game-id | -g game]");
                     return 2;
             }
         }
@@ -148,7 +151,7 @@ internal static class Cabinet
         {
             if (list || manifest is not null)
             {
-                Console.Error.WriteLine("Use -g on its own or with --roms.");
+                Console.Error.WriteLine("Choose one of -g, --list, or --manifest.");
                 return 2;
             }
 
@@ -201,7 +204,7 @@ internal static class Cabinet
 
         try
         {
-            Run(roms, launchIndex: launchIndex);
+            Run(roms, launchIndex: launchIndex, windowed: windowed);
             return 0;
         }
         catch (DllNotFoundException)
@@ -221,7 +224,7 @@ internal static class Cabinet
         }
     }
 
-    internal static void Run(string roms, int frameLimit = 0, int? launchIndex = null)
+    internal static void Run(string roms, int frameLimit = 0, int? launchIndex = null, bool windowed = false)
     {
         int selected = launchIndex ?? 0;
         GameDefinition? runningGame = null;
@@ -229,7 +232,7 @@ internal static class Cabinet
             ? RomFiles.Load(roms, Games[selected], out runningGame)
             : null;
 
-        using var sdl = new Sdl();
+        using var sdl = new Sdl(windowed);
         sdl.LoadBanners(Games);
         RomStatus[]? status = null;
         uint previous = 0;
