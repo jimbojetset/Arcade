@@ -12,19 +12,19 @@ If Arcade cannot find SDL, set `ARCADE_SDL3` to the full path to the SDL library
 
 ## Games
 
-The menu has three columns and room for nine rows. It reads left to right, then top to bottom, in release order. Defender is listed by the original release of the SAM Coupé port.
+The menu has three columns and room for nine rows. It reads left to right, then top to bottom, in original arcade release order.
 
 | Left | Centre | Right |
 | --- | --- | --- |
 | [Space Invaders](ROMs/invaders/README.md) | [Galaxian](ROMs/galaxian/README.md) | [Pac-Man](ROMs/pacman/README.md) |
 | [Moon Cresta](ROMs/mooncrst/README.md) | [Berzerk](ROMs/berzerk/README.md) | [Phoenix](ROMs/falconz/README.md) |
-| [Scramble](ROMs/scramble/README.md) | [Frogger](ROMs/frogger/README.md) | [Donkey Kong](ROMs/dkong/README.md) |
-| [Galaga](ROMs/galaga/README.md) | [Zaxxon](ROMs/zaxxon/README.md) | [Ms. Pac-Man](ROMs/mspacman/README.md) |
-| Dig Dug | [Moon Patrol](ROMs/mpatrol/README.md) | [Donkey Kong Jr.](ROMs/dkongjr/README.md) |
-| [Mario Bros.](ROMs/mario/README.md) | [Punch-Out!!](ROMs/punchout/README.md) | [Bomb Jack](ROMs/bombjack/README.md) |
-| [1942](ROMs/1942/README.md) | [Kung-Fu Master](ROMs/kungfum/README.md) | [Commando](ROMs/commando/README.md) |
-| [Arkanoid](ROMs/arkanoid/README.md) | [Bubble Bobble](ROMs/bublbobl/README.md) | [Rampage](ROMs/rampage/README.md) |
-| [Defender](ROMs/defender/README.md) |  |  |
+| [Defender](ROMs/defender/README.md) | [Scramble](ROMs/scramble/README.md) | [Frogger](ROMs/frogger/README.md) |
+| [Donkey Kong](ROMs/dkong/README.md) | [Galaga](ROMs/galaga/README.md) | [Zaxxon](ROMs/zaxxon/README.md) |
+| [Ms. Pac-Man](ROMs/mspacman/README.md) | Dig Dug | [Moon Patrol](ROMs/mpatrol/README.md) |
+| [Donkey Kong Jr.](ROMs/dkongjr/README.md) | [Mario Bros.](ROMs/mario/README.md) | [Punch-Out!!](ROMs/punchout/README.md) |
+| [Bomb Jack](ROMs/bombjack/README.md) | [1942](ROMs/1942/README.md) | [Kung-Fu Master](ROMs/kungfum/README.md) |
+| [Commando](ROMs/commando/README.md) | [Arkanoid](ROMs/arkanoid/README.md) | [Bubble Bobble](ROMs/bublbobl/README.md) |
+| [Rampage](ROMs/rampage/README.md) |  |  |
 
 Zaxxon synthesizes its sound effects when [WAV sound samples](ROMs/zaxxon/README.md) are unavailable.
 

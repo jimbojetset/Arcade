@@ -44,9 +44,10 @@ internal static class ArcadeChecks
 
     private static void MenuNavigation()
     {
-        string[] order = ["invaders", "galaxian", "pacman", "mooncrst", "berzerk", "falconz", "scramble",
+        string[] order = ["invaders", "galaxian", "pacman", "mooncrst", "berzerk", "falconz", "defender",
+            "scramble",
             "frogger", "dkong", "galaga", "zaxxon", "mspacman", "digdug", "mpatrol", "dkongjr", "mario",
-            "punchout", "bombjack", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage", "defender"];
+            "punchout", "bombjack", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         Check(MenuBanners.Columns == 3 && MenuBanners.Rows == 9, "menu reserves three columns and nine rows");
         Check(MenuBanners.Width == 400 && MenuBanners.Height == 78, "menu preserves banner size");

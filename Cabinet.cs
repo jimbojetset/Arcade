@@ -71,6 +71,7 @@ internal static class Cabinet
         MoonCresta.MoonCrestaBoard.Game,
         Berzerk.BerzerkBoard.Game,
         Phoenix.PhoenixBoard.Game,
+        Defender.DefenderBoard.Game,
         Scramble.ScrambleBoard.Game,
         Frogger.FroggerBoard.Game,
         DonkeyKong.DonkeyKongBoard.Game,
@@ -88,8 +89,7 @@ internal static class Cabinet
         Commando.CommandoBoard.Game,
         Arkanoid.ArkanoidBoard.Game,
         BubbleBobble.BubbleBobbleBoard.Game,
-        Rampage.RampageBoard.Game,
-        Defender.DefenderBoard.Game
+        Rampage.RampageBoard.Game
     ];
 
     public static int Start(string[] args)
