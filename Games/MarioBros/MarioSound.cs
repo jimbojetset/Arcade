@@ -4,7 +4,7 @@ internal sealed class MarioSound(byte[] rom)
 {
     private readonly byte[] ram = new byte[128];
     private readonly int[] expander = [15, 15, 15, 15];
-    private readonly double[] effectEnvelope = new double[3];
+    private readonly MarioDiscreteSound discrete = new(SampleRate);
     private const int SoundClock = 11_000_000;
     private const int SampleRate = 48_000;
     private const int MachineCycleTime = SampleRate * 15;
@@ -14,14 +14,14 @@ internal sealed class MarioSound(byte[] rom)
     private static readonly double Coupling = FilterStep(0.11);
 
     private int pc, bank, psw, accumulator, timer, prescale, cycleTime, heldDac;
-    private int port1 = 255, port2 = 255, busPort = 255, externalLatch, soundPins, dac, noise = 1;
+    private int port1 = 255, port2 = 255, busPort = 255, externalLatch, soundPins, dac;
     private bool f1, irqEnabled, timerIrqEnabled, inInterrupt, timerFlag, timerPending, previousT1;
     private int timerMode;
-    private double dacLow, dacFiltered, mixerOutput, mixerDc, walkLeft, walkRight, noisePhase;
+    private double dacLow, dacFiltered, mixerOutput, mixerDc;
 
     public byte Command { get; set; }
     public bool Interrupt { get; set; }
-    public void Walk(int player) => effectEnvelope[player] = 1;
+    public void Walk(int player) => discrete.Walk(player);
 
     public void WriteLatch(int bit, int value)
     {
@@ -29,7 +29,7 @@ internal sealed class MarioSound(byte[] rom)
         if (bit == 0) Interrupt = data != 0;
         else if (bit < 3) externalLatch = externalLatch & ~(1 << (bit - 1)) | (data << (bit - 1));
         else if (bit < 7) soundPins = soundPins & ~(1 << (bit - 3)) | (data << (bit - 3));
-        else if (data != 0) effectEnvelope[2] = 1;
+        else discrete.SetSkid(data != 0);
     }
 
     public short Sample()
@@ -54,23 +54,9 @@ internal sealed class MarioSound(byte[] rom)
 
         dacLow += (dacArea / (double)SoundClock - dacLow) * DacSlow;
         dacFiltered += (dacLow - dacFiltered) * DacFast;
-        walkLeft = (walkLeft + (120 + 75 * effectEnvelope[0]) / SampleRate) % 1;
-        walkRight = (walkRight + (100 + 75 * effectEnvelope[1]) / SampleRate) % 1;
-        noisePhase += 2200.0 / SampleRate;
-        if (noisePhase >= 1)
-        {
-            noisePhase--;
-            noise = (noise >> 1) | (((noise ^ (noise >> 3)) & 1) << 16);
-        }
-        double mix = -dacFiltered * 110 + (walkLeft < 0.5 ? -1 : 1) * effectEnvelope[0] * 1500 +
-            (walkRight < 0.5 ? -1 : 1) * effectEnvelope[1] * 1500 +
-            ((noise & 1) == 0 ? -1 : 1) * effectEnvelope[2] * 1450;
-        effectEnvelope[0] *= 0.9983;
-        effectEnvelope[1] *= 0.9983;
-        effectEnvelope[2] *= 0.9985;
-        mixerOutput += (mix - mixerOutput) * Mixer;
+        mixerOutput += (-dacFiltered * 110 - mixerOutput) * Mixer;
         mixerDc += (mixerOutput - mixerDc) * Coupling;
-        return (short)Math.Clamp(mixerOutput - mixerDc, short.MinValue, short.MaxValue);
+        return (short)Math.Clamp(mixerOutput - mixerDc + discrete.Sample(), short.MinValue, short.MaxValue);
     }
 
     private static double FilterStep(double seconds) => 1 - Math.Exp(-1 / (SampleRate * seconds));

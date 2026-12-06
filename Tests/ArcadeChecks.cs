@@ -32,6 +32,7 @@ internal static class ArcadeChecks
         DonkeyKongSoundPins();
         DonkeyKongJrSoundBank();
         MarioDac();
+        MarioDiscreteEffects();
         CommandoInterruptsAndSound();
         CommandoFmPrescaler();
         BombJackInterruptsAndSound();
@@ -831,6 +832,31 @@ internal static class ArcadeChecks
         for (int i = 0; i < 48_000; i++) sound.Sample();
         for (int i = 0; i < 128; i++)
             Check(Math.Abs((int)sound.Sample()) < 40, "Mario Bros. DAC suppresses ultrasonic switching");
+    }
+
+    private static void MarioDiscreteEffects()
+    {
+        var mario = new Arcade.MarioBros.MarioSound(new byte[0x1000]);
+        var luigi = new Arcade.MarioBros.MarioSound(new byte[0x1000]);
+        mario.Walk(0);
+        luigi.Walk(1);
+        var step = new short[2400];
+        var otherStep = new short[step.Length];
+        for (int i = 0; i < step.Length; i++)
+        {
+            step[i] = mario.Sample();
+            otherStep[i] = luigi.Sample();
+        }
+        Check(step.Max() > 4000 && step.Min() < -4000, "Mario Bros. footsteps pulse and ring through the mixer");
+        Check(otherStep.Max() > 4000 && !step.SequenceEqual(otherStep), "Mario and Luigi use different step oscillators");
+
+        var skid = new Arcade.MarioBros.MarioSound(new byte[0x1000]);
+        skid.WriteLatch(7, 1);
+        for (int i = 0; i < 480; i++)
+            Check(skid.Sample() == 0, "Mario Bros. skid waits for release of the active-low trigger");
+        skid.WriteLatch(7, 0);
+        for (int i = 0; i < step.Length; i++) step[i] = skid.Sample();
+        Check(step.Max() > 2000 && step.Min() < -1000, "Mario Bros. skid oscillator produces a decaying sweep");
     }
 
     private static void DonkeyKongDac()
