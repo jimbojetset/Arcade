@@ -10,6 +10,13 @@ Arcade is a desktop emulator for 25 games, built with .NET 10 and SDL 3 around a
 
 If Arcade cannot find SDL, set `ARCADE_SDL3` to the full path to the SDL library. Run `dotnet run -- --list` to check which ROM sets are ready.
 
+To launch a game directly, use its ID from `--list` or its menu title. Quote titles that contain spaces. The switch and game name are case-insensitive. Esc returns to the game menu.
+
+```sh
+dotnet run -- -g defender
+dotnet run -- -G "Donkey Kong"
+```
+
 ## Games
 
 The menu has three columns and room for nine rows. It reads left to right, then top to bottom, in original arcade release order.

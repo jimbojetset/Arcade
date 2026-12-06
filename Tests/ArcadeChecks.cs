@@ -9,6 +9,7 @@ internal static class ArcadeChecks
     {
         RomLoading();
         MenuNavigation();
+        DirectLaunchArguments();
         MsPacManDaughterboard();
         foreach (var game in Cabinet.Games)
             DrawTile(game);
@@ -40,6 +41,32 @@ internal static class ArcadeChecks
         KonamiSoundLatch("frogger", 0xd000, 2, 0x80, 0x40, 0x4400);
         KonamiSoundLatch("scramble", 0x8200, 1, 0x40, 0x80, 0x8400);
         Console.WriteLine("Cabinet checks passed, including menu navigation, high-score persistence and synthetic board frames.");
+    }
+
+    private static void DirectLaunchArguments()
+    {
+        string emptyRomRoot = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        TextWriter stderr = Console.Error;
+        using var output = new StringWriter();
+        Console.SetError(output);
+        try
+        {
+            Check(Cabinet.Start(["-G", "DeFeNdEr", "--roms", emptyRomRoot]) == 1 &&
+                output.ToString().Contains("defender.zip"), "direct launch matches a mixed-case switch and game ID");
+            output.GetStringBuilder().Clear();
+            Check(Cabinet.Start(["--roms", emptyRomRoot, "-g", "dOnKeY kOnG"]) == 1 &&
+                output.ToString().Contains("dkong.zip"), "direct launch matches the display title");
+            output.GetStringBuilder().Clear();
+            Check(Cabinet.Start(["-g", "unknown-game"]) == 2 &&
+                output.ToString().Contains("Unknown game"), "direct launch reports an unknown game");
+            output.GetStringBuilder().Clear();
+            Check(Cabinet.Start(["-G"]) == 2 &&
+                output.ToString().Contains("Usage"), "direct launch requires a game name");
+        }
+        finally
+        {
+            Console.SetError(stderr);
+        }
     }
 
     private static void MenuNavigation()

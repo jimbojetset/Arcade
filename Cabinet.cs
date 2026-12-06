@@ -96,18 +96,38 @@ internal static class Cabinet
     {
         string roms = DefaultRomRoot();
         bool list = false;
-        string? manifest = null;
+        string? manifest = null, launch = null;
         for (int i = 0; i < args.Length; i++)
         {
-            switch (args[i])
+            switch (args[i].ToLowerInvariant())
             {
                 case "--roms" when i + 1 < args.Length: roms = Path.GetFullPath(args[++i]); break;
                 case "--list": list = true; break;
                 case "--manifest" when i + 1 < args.Length: manifest = args[++i]; break;
+                case "-g" when i + 1 < args.Length && !args[i + 1].StartsWith('-'): launch = args[++i]; break;
                 default:
-                    Console.Error.WriteLine("Usage: Arcade [--roms path] [--list | --manifest game-id]");
+                    Console.Error.WriteLine("Usage: Arcade [--roms path] [--list | --manifest game-id | -g game]");
                     return 2;
             }
+        }
+
+        int? launchIndex = null;
+        if (launch is not null)
+        {
+            if (list || manifest is not null)
+            {
+                Console.Error.WriteLine("Use -g on its own or with --roms.");
+                return 2;
+            }
+
+            int index = Array.FindIndex(Games, game => game.Id.Equals(launch, StringComparison.OrdinalIgnoreCase) ||
+                game.Title.Equals(launch, StringComparison.OrdinalIgnoreCase));
+            if (index < 0)
+            {
+                Console.Error.WriteLine($"Unknown game: {launch}. Use --list to see available games.");
+                return 2;
+            }
+            launchIndex = index;
         }
 
         if (manifest is not null)
@@ -149,7 +169,7 @@ internal static class Cabinet
 
         try
         {
-            Run(roms);
+            Run(roms, launchIndex: launchIndex);
             return 0;
         }
         catch (DllNotFoundException)
@@ -162,23 +182,26 @@ internal static class Cabinet
             Console.Error.WriteLine($"SDL 3.4 or later is required. {ex.Message}");
             return 1;
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine(ex.Message);
             return 1;
         }
     }
 
-    internal static void Run(string roms, int frameLimit = 0)
+    internal static void Run(string roms, int frameLimit = 0, int? launchIndex = null)
     {
+        int selected = launchIndex ?? 0;
+        GameDefinition? runningGame = null;
+        IReadOnlyDictionary<string, byte[]>? gameRoms = launchIndex is not null
+            ? RomFiles.Load(roms, Games[selected], out runningGame)
+            : null;
+
         using var sdl = new Sdl();
         sdl.LoadBanners(Games);
-        var status = Games.Select(game => RomFiles.Check(roms, game)).ToArray();
-        int selected = 0;
+        RomStatus[]? status = null;
         uint previous = 0;
         IGameBoard? board = null;
-        GameDefinition? runningGame = null;
-        IReadOnlyDictionary<string, byte[]>? gameRoms = null;
         uint dipSettings = 0;
         HighScoreSave? highScores = null;
         bool paused = false, showScanlines = true;
@@ -195,6 +218,17 @@ internal static class Cabinet
             paused = false;
             nextFrame = clock.Elapsed.TotalSeconds;
         }
+
+        void StartSelectedGame()
+        {
+            GameDefinition game = Games[selected];
+            dipSettings = game.DefaultDips;
+            sdl.SetGame(game);
+            StartBoard(runningGame!, gameRoms!);
+        }
+
+        if (gameRoms is not null)
+            StartSelectedGame();
 
         for (int frame = 0; frameLimit == 0 || frame < frameLimit; frame++)
         {
@@ -230,14 +264,14 @@ internal static class Cabinet
                     try
                     {
                         gameRoms = RomFiles.Load(roms, game, out runningGame);
-                        dipSettings = game.DefaultDips;
-                        sdl.SetGame(game);
-                        StartBoard(runningGame, gameRoms);
+                        StartSelectedGame();
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        status[selected] = RomFiles.Check(roms, game);
-                        message = status[selected].Detail;
+                        RomStatus problem = RomFiles.Check(roms, game);
+                        if (status is not null)
+                            status[selected] = problem;
+                        message = problem.Detail;
                     }
                 }
             }
@@ -277,7 +311,10 @@ internal static class Cabinet
             }
 
             if (board is null)
+            {
+                status ??= Games.Select(game => RomFiles.Check(roms, game)).ToArray();
                 sdl.DrawMenu(Games, status, selected, message);
+            }
             else
             {
                 bool gamePaused = paused || sdl.DipSwitchesOpen;
