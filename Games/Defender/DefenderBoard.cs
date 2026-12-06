@@ -7,6 +7,8 @@ internal sealed partial class DefenderBoard : IGameBoard, IMc6809Bus
     private const int FirstPixel = 12, FirstLine = 7, Width = 292, Height = 240;
     private const int MainClock = 1_000_000, LineClocks = 64, Lines = 260;
     private const int FrameClocks = LineClocks * Lines, SampleRate = 48_000, WatchdogClocks = 3 * MainClock;
+    private const int LastPlayerSwitches = 0xa07b, ReverseDebounce = 0xa0af, ShipDirection = 0xa0bd;
+    private const int ThrustSwitch = 0x02, ReverseSwitch = 0x40;
 
     private static readonly uint[] Colors = BuildColors();
     private readonly byte[] ram = new byte[0xc000], cmos = new byte[0x100];
@@ -54,13 +56,22 @@ internal sealed partial class DefenderBoard : IGameBoard, IMc6809Bus
     {
         int pins = 0;
         if ((controls & Controls.Fire) != 0) pins |= 0x01;
-        if ((controls & Controls.Right) != 0) pins |= 0x02;
         if ((controls & Controls.Fire2) != 0) pins |= 0x04;
         if ((controls & Controls.Fire3) != 0) pins |= 0x08;
         if ((controls & Controls.Start2) != 0) pins |= 0x10;
         if ((controls & Controls.Start1) != 0) pins |= 0x20;
-        if ((controls & Controls.Left) != 0) pins |= 0x40;
         if ((controls & Controls.Down) != 0) pins |= 0x80;
+
+        Controls horizontal = controls & (Controls.Left | Controls.Right);
+        if (horizontal is Controls.Left or Controls.Right)
+        {
+            bool facingLeft = (ram[ShipDirection] & 0x80) != 0;
+            int newSwitches = pins & ~ram[LastPlayerSwitches];
+            if ((horizontal == Controls.Left) == facingLeft)
+                pins |= ThrustSwitch;
+            else if (ram[ReverseDebounce] == 0 && (newSwitches & (ReverseSwitch - 1)) == 0)
+                pins |= ReverseSwitch;
+        }
         return (byte)pins;
     }
 

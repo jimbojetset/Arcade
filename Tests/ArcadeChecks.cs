@@ -231,6 +231,24 @@ internal static class ArcadeChecks
         Check(bus.ReadMemory(0xcc00) == 0x11 && bus.ReadMemory(0xcc04) == 0xa3 && bus.ReadMemory(0xcc06) == 1,
             "Defender coin, start, movement and attack switches reach their PIA pins");
 
+        board.RunFrame(Controls.Left);
+        Check(bus.ReadMemory(0xcc04) == 0x40, "Defender reverses a right-facing ship when steering left");
+        bus.WriteMemory(0xa0bd, 0xfd);
+        Check(bus.ReadMemory(0xcc04) == 0x02, "Defender thrusts left once the ship turns");
+        board.RunFrame(Controls.Right);
+        Check(bus.ReadMemory(0xcc04) == 0x40, "Defender reverses a left-facing ship when steering right");
+        bus.WriteMemory(0xa0af, 1);
+        Check(bus.ReadMemory(0xcc04) == 0, "Defender releases Reverse while the ROM debounces it");
+        bus.WriteMemory(0xa0bd, 3);
+        Check(bus.ReadMemory(0xcc04) == 0x02, "Defender thrusts right once the ship turns");
+        board.RunFrame(Controls.Left | Controls.Right);
+        Check(bus.ReadMemory(0xcc04) == 0, "Defender treats opposing steering inputs as neutral");
+        bus.WriteMemory(0xa0af, 0);
+        board.RunFrame(Controls.Left | Controls.Fire);
+        Check(bus.ReadMemory(0xcc04) == 0x01, "Defender lets a new Fire press reach the switch scanner first");
+        bus.WriteMemory(0xa07b, 0x01);
+        Check(bus.ReadMemory(0xcc04) == 0x41, "Defender reverses during a held Fire press on the next scan");
+
         var restored = game.Boot(regions);
         Check(restored.HighScores!.TryRestoreHighScores(board.HighScores!.ReadHighScores()),
             "Defender accepts its saved battery RAM");
