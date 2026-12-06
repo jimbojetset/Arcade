@@ -17,7 +17,6 @@ internal sealed unsafe partial class Sdl : IDisposable
     private const uint AlphaBlend = 1;
     private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
     private const uint WindowClose = 0x210, KeyDownEvent = 0x300, MouseDownEvent = 0x401;
-    private const int StickDeadZone = 10000;
     private static readonly int[] Scancodes = [82, 81, 80, 79, 29, 27, 30, 31, 34, 40, 41, 62, 18, 19, 23];
     private nint window, renderer, texture, backdrop, audio;
     private readonly uint windowId;
@@ -144,14 +143,16 @@ internal sealed unsafe partial class Sdl : IDisposable
         return keys;
     }
 
-    public Controls JoystickControls()
+    public Controls JoystickControls(out StickInput stick)
     {
+        stick = default;
         if (joystick == 0)
             return Controls.None;
 
         if (gamepad != 0)
         {
-            Controls controls = StickDirections(SDL_GetGamepadAxis(gamepad, 0), SDL_GetGamepadAxis(gamepad, 1));
+            stick = new(SDL_GetGamepadAxis(gamepad, 0), SDL_GetGamepadAxis(gamepad, 1));
+            Controls controls = Controls.None;
             if (SDL_GetGamepadButton(gamepad, GamepadButton.DPadUp)) controls |= Controls.Up;
             if (SDL_GetGamepadButton(gamepad, GamepadButton.DPadDown)) controls |= Controls.Down;
             if (SDL_GetGamepadButton(gamepad, GamepadButton.DPadLeft)) controls |= Controls.Left;
@@ -165,7 +166,8 @@ internal sealed unsafe partial class Sdl : IDisposable
         short x = joystickAxes > 0 ? SDL_GetJoystickAxis(joystick, 0) : (short)0;
         short y = joystickAxes > 1 ? SDL_GetJoystickAxis(joystick, 1) : (short)0;
         byte hat = joystickHasHat ? SDL_GetJoystickHat(joystick, 0) : (byte)0;
-        Controls input = StickDirections(x, y);
+        stick = new(x, y);
+        Controls input = Controls.None;
         if ((hat & 0x01) != 0) input |= Controls.Up;
         if ((hat & 0x04) != 0) input |= Controls.Down;
         if ((hat & 0x08) != 0) input |= Controls.Left;
@@ -174,16 +176,6 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (joystickButtons > 1 && SDL_GetJoystickButton(joystick, 1)) input |= Controls.Fire2;
         if (joystickButtons > 2 && SDL_GetJoystickButton(joystick, 2)) input |= Controls.Fire3;
         return input;
-    }
-
-    private static Controls StickDirections(short x, short y)
-    {
-        Controls controls = Controls.None;
-        if (x < -StickDeadZone) controls |= Controls.Left;
-        if (x > StickDeadZone) controls |= Controls.Right;
-        if (y < -StickDeadZone) controls |= Controls.Up;
-        if (y > StickDeadZone) controls |= Controls.Down;
-        return controls;
     }
 
     private void FindJoystick()

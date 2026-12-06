@@ -55,3 +55,11 @@ The original Bubble Bobble banner was restored. The six new PNGs use transparent
 | KUNG-FU MASTER | Gold brush lettering with red edging and charcoal shadows | [Arcade frame](https://adb.arcadeitalia.net/media/mame.current/ingames/kungfum.png) |
 | RAMPAGE | Rough red and orange lettering with white highlights and indigo shadows | [Arcade frame](https://adb.arcadeitalia.net/media/mame.current/ingames/rampage.png) |
 | DEFENDER | Angular sky-blue lettering with orange and yellow trim | [SAM Coupé frame](https://www.worldofsam.org/products/defender/) |
+
+## Elevator Action
+
+The lettering draws on Taito America's 1983 upright marquee. The right side is a proportionally scaled crop of a stage-one frame captured in MAME using the EA five-board ROM set. [Taito marquee](https://images.launchbox-app.com/fc2bdc93-7268-4cd0-b5bb-04043dc10fa8.jpg)
+
+Built-in ImageGen prompt
+
+> Use case: logo-brand. Asset type: transparent original title lettering for a small arcade menu banner. Text exactly “ELEVATOR ACTION”. Stack ELEVATOR above ACTION. Based on the typography of Taito's early-1980s American cabinet, draw ELEVATOR in wide geometric capitals, and ACTION below in large connected hand-lettered italic script. Design fresh letter contours and a slightly different composition. Lemon yellow letter faces with narrow red-orange horizontal stripes in the lower portion of each letter, fine pale ivory keylines, bold black outline and slightly offset charcoal drop shadow. Clean flat screen print. Make both words legible at thumbnail size. Render just the lettering, centered with margin around it on a true transparent PNG. No scenery, figures, objects, cabinet, manufacturer logo, gameplay or extra text.

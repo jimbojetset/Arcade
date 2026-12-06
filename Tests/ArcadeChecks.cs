@@ -19,6 +19,7 @@ internal static class ArcadeChecks
         PhoenixVideoPages();
         PunchOutMonitorAndInputs();
         PunchOutSound();
+        ElevatorActionProtectionAndScores();
         NmiBoards();
         PacManVector();
         InvadersPortsAndInterrupts();
@@ -74,7 +75,7 @@ internal static class ArcadeChecks
     {
         string[] order = ["invaders", "galaxian", "pacman", "mooncrst", "berzerk", "falconz", "defender",
             "scramble",
-            "frogger", "dkong", "galaga", "zaxxon", "mspacman", "digdug", "mpatrol", "dkongjr", "mario",
+            "frogger", "dkong", "galaga", "zaxxon", "mspacman", "digdug", "mpatrol", "dkongjr", "mario", "elevator",
             "punchout", "bombjack", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         Check(MenuBanners.Columns == 3 && MenuBanners.Rows == 9, "menu reserves three columns and nine rows");
@@ -82,7 +83,7 @@ internal static class ArcadeChecks
         Check(Move(0, Sdl.Right) == 1 && Move(1, Sdl.Right) == 2 && Move(2, Sdl.Left) == 1,
             "menu moves across all three columns");
         Check(Move(1, Sdl.Down) == 4 && Move(4, Sdl.Up) == 1, "menu moves within a column");
-        Check(Move(1, Sdl.Up) == 22 && Move(22, Sdl.Down) == 1, "menu wraps at the last populated row");
+        Check(Move(1, Sdl.Up) == 25 && Move(25, Sdl.Down) == 1, "menu wraps at the last populated row");
         Check(Move(3, Sdl.Left) == 3 && Move(2, Sdl.Right) == 2, "menu stays within the row at horizontal edges");
         Check(Cabinet.MoveMenuSelection(16, 17, 1u << Sdl.Right) == 16 &&
             Cabinet.MoveMenuSelection(2, 17, 1u << Sdl.Up) == 14, "menu skips empty slots in a partial row");
@@ -142,6 +143,18 @@ internal static class ArcadeChecks
                     $"{game.Id} {dip.Name} choices only change their own pins");
             }
         }
+
+        CheckPins("elevator", 0x357867, bus => bus.ReadMemory(0xd40a), 0x67);
+        CheckPins("elevator", 0x357867, bus =>
+        {
+            bus.WriteMemory(0xd40e, 14);
+            return bus.ReadMemory(0xd40f);
+        }, 0x78);
+        CheckPins("elevator", 0x357867, bus =>
+        {
+            bus.WriteMemory(0xd40e, 15);
+            return bus.ReadMemory(0xd40f);
+        }, 0x35);
 
         CheckPins("invaders", 0x8b, bus => bus.ReadPort(2), 0x8b);
         CheckPins("galaxian", 0x01c040, bus => bus.ReadMemory(0x6000), 0x40);
@@ -367,6 +380,42 @@ internal static class ArcadeChecks
         Check(restored.HighScores.ReadHighScores()[0x123] == 0x77, "Punch-Out!! captures changed battery RAM");
     }
 
+    private static void ElevatorActionProtectionAndScores()
+    {
+        var game = Game("elevator");
+        var roms = Regions(game);
+        roms["maincpu"][0] = 0x76;
+        roms["audiocpu"][0] = 0x76;
+        byte[] firmware =
+        [
+            0xa6, 0xff, 0xb7, 5, 0xa6, 0xfd, 0xb7, 1, 0xb6, 0, 0x97,
+            0xa6, 0xff, 0xb7, 1, 0x9f, 0xb7, 0, 0xa6, 0xff, 0xb7, 4,
+            0xa6, 0xfb, 0xb7, 1, 0xa6, 0xff, 0xb7, 1, 0x20, 0xfe
+        ];
+        firmware.CopyTo(roms["bmcu:mcu"], 0x80);
+        roms["bmcu:mcu"][0x7ff] = 0x80;
+        var board = game.Boot(roms);
+        var bus = (IZ80Bus)board;
+        var scores = board.HighScores!;
+        Check(scores.TryRestoreHighScores([0x10, 0x32, 0x05]), "Elevator Action accepts a stored top score");
+        bus.WriteMemory(0x8800, 0x5a);
+        bus.WriteMemory(0xd50e, 1);
+        board.RunFrame(Controls.Coin | Controls.Right | Controls.Fire2);
+        Check(scores.ReadHighScores().IsEmpty, "Elevator Action waits for the ROM's score signature");
+        Check(bus.ReadMemory(0x8801) == 0xff && bus.ReadMemory(0x8800) == 0x5a &&
+            bus.ReadMemory(0x8801) == 0xfd, "Elevator Action MCU handshake shares commands and replies");
+        Check(bus.ReadMemory(0xd408) == 0xdd && bus.ReadMemory(0xd40b) == 0xdf,
+            "Elevator Action uses the original button and coin pins");
+
+        bus.WriteMemory(0x8352, 1);
+        board.RunFrame(Controls.None);
+        Check(bus.ReadMemory(0x8350) == 0x10 && bus.ReadMemory(0x8351) == 0x32 && bus.ReadMemory(0x8352) == 5,
+            "Elevator Action restores the three packed score bytes");
+        bus.WriteMemory(0x8351, 0x44);
+        board.RunFrame(Controls.None);
+        Check(scores.ReadHighScores()[1] == 0x44, "Elevator Action captures an updated top score");
+    }
+
     private static void PunchOutSound()
     {
         var game = Game("punchout");
@@ -508,6 +557,14 @@ internal static class ArcadeChecks
                 roms["tx"][14] = 0x80;
                 roms["tx_pal"][1] = 7;
                 x = 16 * game.Width;
+                break;
+            case "elevator":
+                new byte[] { 0x3e, 1, 0x32, 0x40, 0xc4, 0x32, 0x08, 0x90,
+                    0x3e, 0xfe, 0x32, 0x02, 0xd2, 0x3e, 0x3f, 0x32, 0x03, 0xd2,
+                    0x3e, 0x10, 0x32, 0x00, 0xd6, 0x76 }.CopyTo(roms["maincpu"], 0);
+                roms["audiocpu"][0] = 0x76;
+                roms["proms"][13] = 1;
+                x = 11;
                 break;
             case "mario":
                 PutTile(0x7480);

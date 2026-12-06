@@ -34,6 +34,36 @@ internal enum Controls : uint
     Player3Fire2 = 1 << 30
 }
 
+internal readonly record struct StickInput(short X, short Y)
+{
+    private const int DirectionDeadZone = 10000, AnalogDeadZone = 4096;
+
+    public Controls Directions
+    {
+        get
+        {
+            Controls directions = Controls.None;
+            if (X < -DirectionDeadZone) directions |= Controls.Left;
+            if (X > DirectionDeadZone) directions |= Controls.Right;
+            if (Y < -DirectionDeadZone) directions |= Controls.Up;
+            if (Y > DirectionDeadZone) directions |= Controls.Down;
+            return directions;
+        }
+    }
+
+    public float Horizontal
+    {
+        get
+        {
+            if (X < -AnalogDeadZone)
+                return (X + AnalogDeadZone) / (float)(-short.MinValue - AnalogDeadZone);
+            if (X > AnalogDeadZone)
+                return (X - AnalogDeadZone) / (float)(short.MaxValue - AnalogDeadZone);
+            return 0;
+        }
+    }
+}
+
 internal interface IGameBoard
 {
     uint[] Pixels { get; }
@@ -41,6 +71,7 @@ internal interface IGameBoard
     IHighScoreBoard? HighScores => this as IHighScoreBoard;
     void SetDips(uint settings);
     void RunFrame(Controls controls);
+    void RunFrame(Controls controls, StickInput stick) => RunFrame(controls | stick.Directions);
 }
 
 internal sealed record GameDefinition(
@@ -82,6 +113,7 @@ internal static class Cabinet
         MoonPatrol.MoonPatrolBoard.Game,
         DonkeyKongJr.DonkeyKongJrBoard.Game,
         MarioBros.MarioBrosBoard.Game,
+        ElevatorAction.ElevatorActionBoard.Game,
         PunchOut.PunchOutBoard.Game,
         BombJack.BombJackBoard.Game,
         Capcom1942.Board1942.Game,
@@ -235,9 +267,10 @@ internal static class Cabinet
             if (!sdl.PumpEvents())
                 break;
             uint keys = sdl.Keys();
-            uint buttons = keys | (uint)sdl.JoystickControls();
-            uint pressed = buttons & ~previous;
-            previous = buttons;
+            uint buttons = keys | (uint)sdl.JoystickControls(out StickInput stick);
+            uint navigation = buttons | (uint)stick.Directions;
+            uint pressed = navigation & ~previous;
+            previous = navigation;
             bool Pressed(int bit) => (pressed & (1u << bit)) != 0;
 
             if (Pressed(Sdl.ToggleScanlines))
@@ -323,7 +356,7 @@ internal static class Cabinet
                     Controls input = (Controls)buttons & GameControls;
                     if (board is SpaceInvadersBoard)
                         input |= (Controls)keys & (Controls.InvadersEgg1 | Controls.InvadersEgg2 | Controls.InvadersTilt);
-                    board.RunFrame(input);
+                    board.RunFrame(input, stick);
                     highScores?.Update();
                 }
                 sdl.DrawGame(Games[selected], board.Pixels, gamePaused, screenshot: Pressed(Sdl.Screenshot),

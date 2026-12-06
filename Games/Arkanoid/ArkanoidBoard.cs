@@ -16,6 +16,7 @@ internal sealed partial class ArkanoidBoard : IGameBoard, IZ80Bus
     private long clock, mcuClock, lastScoreWrite;
     private uint dips = Game.DefaultDips;
     private int watchdog, dial;
+    private float dialFraction;
     private byte videoControl;
     private bool scoresReady, enteringName, coin, coinPressed;
     private Controls controls;
@@ -92,13 +93,28 @@ internal sealed partial class ArkanoidBoard : IGameBoard, IZ80Bus
 
     private int Input(Controls control, int value) => (controls & control) != 0 ? value : 0;
 
-    public void RunFrame(Controls input)
+    public void RunFrame(Controls input) => RunFrame(input, default);
+
+    public void RunFrame(Controls input, StickInput stick)
     {
         controls = input;
         bool coinInput = (input & Controls.Coin) != 0;
         coin = coinInput && !coinPressed && (videoControl & 8) != 0;
         coinPressed = coinInput;
-        dial = (dial + Input(Controls.Right, 4) - Input(Controls.Left, 4)) & 255;
+        Controls turn = input & (Controls.Left | Controls.Right);
+        int movement;
+        if (turn == Controls.None)
+        {
+            dialFraction += stick.Horizontal * 4;
+            movement = (int)dialFraction;
+            dialFraction -= movement;
+        }
+        else
+        {
+            dialFraction = 0;
+            movement = Input(Controls.Right, 4) - Input(Controls.Left, 4);
+        }
+        dial = (dial + movement) & 255;
         mcu.Dial = (byte)dial;
 
         if (++watchdog >= 128)

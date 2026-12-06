@@ -27,6 +27,7 @@ internal static class MenuBanners
         "berzerk" => 0xff6d52,
         "mpatrol" => 0x67d7ff,
         "mario" => 0xffcb58,
+        "elevator" => 0xffdf47,
         "kungfum" => 0xfcb546,
         "bublbobl" => 0xff79be,
         "rampage" => 0xff764f,
