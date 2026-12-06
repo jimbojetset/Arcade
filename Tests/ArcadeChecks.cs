@@ -17,9 +17,6 @@ internal static class ArcadeChecks
         LandscapeSoundAndStorage();
         GalagaCocktailCharacters();
         PhoenixVideoPages();
-        PunchOutMonitorAndInputs();
-        PunchOutSound();
-        ElevatorActionProtectionAndScores();
         NmiBoards();
         PacManVector();
         InvadersPortsAndInterrupts();
@@ -32,8 +29,6 @@ internal static class ArcadeChecks
         DonkeyKongDac();
         DonkeyKongSoundPins();
         DonkeyKongJrSoundBank();
-        MarioDac();
-        MarioDiscreteEffects();
         CommandoInterruptsAndSound();
         CommandoFmPrescaler();
         BombJackInterruptsAndSound();
@@ -73,17 +68,16 @@ internal static class ArcadeChecks
 
     private static void MenuNavigation()
     {
-        string[] order = ["invaders", "galaxian", "asteroid", "pacman", "mooncrst", "berzerk", "falconz", "defender",
-            "scramble",
-            "frogger", "dkong", "galaga", "zaxxon", "mspacman", "digdug", "mpatrol", "dkongjr", "mario", "elevator",
-            "punchout", "bombjack", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
+        string[] order = ["invaders", "galaxian", "asteroid", "pacman", "mooncrst", "falconz", "defender",
+            "scramble", "frogger", "dkong", "galaga", "zaxxon", "mspacman", "mpatrol", "dkongjr", "bombjack",
+            "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         Check(MenuBanners.Columns == 3 && MenuBanners.Rows == 9, "menu reserves three columns and nine rows");
         Check(MenuBanners.Width == 400 && MenuBanners.Height == 78, "menu preserves banner size");
         Check(Move(0, Sdl.Right) == 1 && Move(1, Sdl.Right) == 2 && Move(2, Sdl.Left) == 1,
             "menu moves across all three columns");
         Check(Move(1, Sdl.Down) == 4 && Move(4, Sdl.Up) == 1, "menu moves within a column");
-        Check(Move(1, Sdl.Up) == 25 && Move(25, Sdl.Down) == 1, "menu wraps at the last populated row");
+        Check(Move(1, Sdl.Up) == 19 && Move(19, Sdl.Down) == 1, "menu wraps at the last populated row");
         Check(Move(3, Sdl.Left) == 3 && Move(2, Sdl.Right) == 2, "menu stays within the row at horizontal edges");
         Check(Cabinet.MoveMenuSelection(16, 17, 1u << Sdl.Right) == 16 &&
             Cabinet.MoveMenuSelection(2, 17, 1u << Sdl.Up) == 14, "menu skips empty slots in a partial row");
@@ -144,18 +138,6 @@ internal static class ArcadeChecks
             }
         }
 
-        CheckPins("elevator", 0x357867, bus => bus.ReadMemory(0xd40a), 0x67);
-        CheckPins("elevator", 0x357867, bus =>
-        {
-            bus.WriteMemory(0xd40e, 14);
-            return bus.ReadMemory(0xd40f);
-        }, 0x78);
-        CheckPins("elevator", 0x357867, bus =>
-        {
-            bus.WriteMemory(0xd40e, 15);
-            return bus.ReadMemory(0xd40f);
-        }, 0x35);
-
         CheckPins("invaders", 0x8b, bus => bus.ReadPort(2), 0x8b);
         CheckPins("galaxian", 0x01c040, bus => bus.ReadMemory(0x6000), 0x40);
         CheckPins("galaxian", 0x01c040, bus => bus.ReadMemory(0x6800), 0xc0);
@@ -182,13 +164,8 @@ internal static class ArcadeChecks
         CheckPins("commando", 0x9fa6, bus => bus.ReadMemory(0xc004), 0x9f);
 
         CheckPins("falconz", 0x11d, bus => bus.ReadMemory(0x7800), 0x9d);
-        CheckPins("punchout", 0x8f2d, bus => bus.ReadPort(0x02), 0x2d);
-        CheckPins("punchout", 0x8f2d, bus => bus.ReadPort(0x03), 0x9f);
 
-        CheckPins("berzerk", 0x80007c40, bus => bus.ReadPort(0x61), 0x40);
-        CheckPins("berzerk", 0x80007c40, bus => bus.ReadPort(0x60), 0x7c);
         CheckPins("mpatrol", 0xfdff, bus => bus.ReadMemory(0xd003), 0xff);
-        CheckPins("mario", 0x102, bus => bus.ReadMemory(0x7c00), 0x80);
         CheckPins("kungfum", 0x7dff, bus => bus.ReadPort(4), 0x7d);
         CheckPins("rampage", 0x20fd, bus => bus.ReadPort(3), 0xfd);
 
@@ -213,18 +190,6 @@ internal static class ArcadeChecks
 
     private static void LandscapeSoundAndStorage()
     {
-        var berzerk = Game("berzerk");
-        var berzerkRegions = Regions(berzerk);
-        berzerkRegions["maincpu"][0] = 0x76;
-        var berzerkBoard = berzerk.Boot(berzerkRegions);
-        var berzerkBus = (IZ80Bus)berzerkBoard;
-        Check(berzerkBus.ReadMemory(0x3800) == 0xff && berzerkBus.ReadMemory(0x3fff) == 0xff &&
-            berzerkBus.ReadPort(0x65) == 0x7e, "Berzerk passes boot checks with an empty ROM socket and idle bookkeeping switches");
-        berzerkBus.WriteMemory(0x4301, 0x42);
-        berzerkBus.WriteMemory(0x4302, 0x37);
-        berzerkBoard.RunFrame(Controls.None);
-        Check(berzerkBoard.HighScores!.ReadHighScores()[1] == 0x37, "Berzerk saves the score table from hidden video RAM");
-
         var rampage = Game("rampage");
         var regions = Regions(rampage);
         new byte[] { 0x3e, 0x20, 0xd3, 6, 0x76 }.CopyTo(regions["maincpu"], 0);
@@ -342,108 +307,6 @@ internal static class ArcadeChecks
         Check(bus.ReadMemory(0x4000) == 0x20, "Phoenix video pages retain separate RAM");
     }
 
-    private static void PunchOutMonitorAndInputs()
-    {
-        var game = Game("punchout");
-        var roms = Regions(game);
-        roms["maincpu"][0] = 0x76;
-        roms["audiocpu"][0xfffd] = 0xe0;
-        roms["audiocpu"][0xe000] = 0x02;
-        roms["gfx1"][8] = 0x80;
-        roms["gfx2"][8] = 0x20;
-        Array.Fill(roms["gfx4"], (byte)0xff);
-        Array.Fill(roms["proms"], (byte)0xff);
-        roms["proms"][1] = roms["proms"][0x801] = 0;
-
-        var board = game.Boot(roms);
-        var bus = (IZ80Bus)board;
-        bus.WriteMemory(0xd880, 1);
-        bus.WriteMemory(0xf10e, 1);
-        board.RunFrame(Controls.Right | Controls.Fire | Controls.Fire2 | Controls.Fire3 | Controls.Coin);
-        Check(board.Pixels[0] == 0xffff0000 && board.Pixels[224 * 256] == 0xff00ff00,
-            "Punch-Out!! stacks the independent monitors with their own palettes");
-        Check(bus.ReadPort(0x00) == 13 && bus.ReadPort(0x01) == 0x81,
-            "Punch-Out!! three punch buttons, directions and coin pins");
-        board.RunFrame(Controls.Right | Controls.Up | Controls.Start1);
-        Check(bus.ReadPort(0x00) == 1 && bus.ReadPort(0x01) == 4,
-            "Punch-Out!! four-way gate and Player 1 start alias");
-
-        byte[] battery = new byte[1024];
-        battery[0x123] = 0x55;
-        var restored = game.Boot(roms);
-        Check(restored.HighScores!.TryRestoreHighScores(battery), "Punch-Out!! accepts its battery-backed memory");
-        restored.RunFrame(Controls.None);
-        var restoredBus = (IZ80Bus)restored;
-        Check(restoredBus.ReadMemory(0xc123) == 0x55, "Punch-Out!! restores battery RAM at boot");
-        restoredBus.WriteMemory(0xc123, 0x77);
-        restored.RunFrame(Controls.None);
-        Check(restored.HighScores.ReadHighScores()[0x123] == 0x77, "Punch-Out!! captures changed battery RAM");
-    }
-
-    private static void ElevatorActionProtectionAndScores()
-    {
-        var game = Game("elevator");
-        var roms = Regions(game);
-        roms["maincpu"][0] = 0x76;
-        roms["audiocpu"][0] = 0x76;
-        byte[] firmware =
-        [
-            0xa6, 0xff, 0xb7, 5, 0xa6, 0xfd, 0xb7, 1, 0xb6, 0, 0x97,
-            0xa6, 0xff, 0xb7, 1, 0x9f, 0xb7, 0, 0xa6, 0xff, 0xb7, 4,
-            0xa6, 0xfb, 0xb7, 1, 0xa6, 0xff, 0xb7, 1, 0x20, 0xfe
-        ];
-        firmware.CopyTo(roms["bmcu:mcu"], 0x80);
-        roms["bmcu:mcu"][0x7ff] = 0x80;
-        var board = game.Boot(roms);
-        var bus = (IZ80Bus)board;
-        var scores = board.HighScores!;
-        Check(scores.TryRestoreHighScores([0x10, 0x32, 0x05]), "Elevator Action accepts a stored top score");
-        bus.WriteMemory(0x8800, 0x5a);
-        bus.WriteMemory(0xd50e, 1);
-        board.RunFrame(Controls.Coin | Controls.Right | Controls.Fire2);
-        Check(scores.ReadHighScores().IsEmpty, "Elevator Action waits for the ROM's score signature");
-        Check(bus.ReadMemory(0x8801) == 0xff && bus.ReadMemory(0x8800) == 0x5a &&
-            bus.ReadMemory(0x8801) == 0xfd, "Elevator Action MCU handshake shares commands and replies");
-        Check(bus.ReadMemory(0xd408) == 0xdd && bus.ReadMemory(0xd40b) == 0xdf,
-            "Elevator Action uses the original button and coin pins");
-
-        bus.WriteMemory(0x8352, 1);
-        board.RunFrame(Controls.None);
-        Check(bus.ReadMemory(0x8350) == 0x10 && bus.ReadMemory(0x8351) == 0x32 && bus.ReadMemory(0x8352) == 5,
-            "Elevator Action restores the three packed score bytes");
-        bus.WriteMemory(0x8351, 0x44);
-        board.RunFrame(Controls.None);
-        Check(scores.ReadHighScores()[1] == 0x44, "Elevator Action captures an updated top score");
-    }
-
-    private static void PunchOutSound()
-    {
-        var game = Game("punchout");
-        var roms = Regions(game);
-        roms["maincpu"][0] = 0x76;
-        byte[] program =
-        [
-            0xa9, 0x01, 0x8d, 0x15, 0x40, 0xa9, 0xbf, 0x8d, 0x00, 0x40,
-            0xa9, 0x7f, 0x8d, 0x02, 0x40, 0xa9, 0xf8, 0x8d, 0x03, 0x40,
-            0x4c, 0x14, 0xe0, 0x40
-        ];
-        program.CopyTo(roms["audiocpu"], 0xe000);
-        roms["audiocpu"][0xfffd] = roms["audiocpu"][0xfffb] = 0xe0;
-        roms["audiocpu"][0xfffa] = 0x17;
-        roms["vlm"][1] = 0x40;
-        roms["vlm"][0x40] = 3;
-
-        var board = game.Boot(roms);
-        var bus = (IZ80Bus)board;
-        board.RunFrame(Controls.None);
-        Check(AudioOscillates(board.Audio), "Punch-Out!! sound CPU runs the APU pulse channel");
-        bus.WritePort(0x0d, 1);
-        Check((bus.ReadPort(3) & 0x10) == 0, "Punch-Out!! speech busy signal is active-low");
-        bus.WritePort(0x0d, 0);
-        for (int frame = 0; frame < 3; frame++) board.RunFrame(Controls.None);
-        Check((bus.ReadPort(3) & 0x10) != 0, "Punch-Out!! speech busy clears at the end of a phrase");
-    }
-
     private static void DrawTile(GameDefinition game)
     {
         var roms = Regions(game);
@@ -481,26 +344,10 @@ internal static class ArcadeChecks
                 roms["proms"][0x128] = 7;
                 expectedPixel = 0xffffffff;
                 break;
-            case "punchout":
-                PutTile(0xd880);
-                roms["audiocpu"][0xfffd] = 0xe0;
-                roms["audiocpu"][0xe000] = 0x02;
-                roms["gfx1"][8] = 0x80;
-                Array.Fill(roms["proms"], (byte)0xff);
-                roms["proms"][1] = 0;
-                break;
             case "arkanoid":
                 PutTile(0xe081);
                 roms["gfx1"][8] = 0x80;
                 roms["proms"][1] = 15;
-                break;
-            case "digdug":
-                PutTile(0x8040);
-                roms["proms"][6] = 7;
-                roms["maincpu"][0] = 0x3e;
-                roms["maincpu"][1] = 0x78;
-                x = 16;
-                roms["gfx1"][0x78 * 8] = 1;
                 break;
             case "zaxxon":
                 PutTile(0x8040);
@@ -547,11 +394,6 @@ internal static class ArcadeChecks
                 roms["proms"][0x22] = 1;
                 x = 16;
                 break;
-            case "berzerk":
-                new byte[] { 0x3e, 9, 0x32, 0, 0x81, 0x3e, 8, 0x32, 0, 0x44, 0x76 }
-                    .CopyTo(roms["maincpu"], 0);
-                x = 4;
-                break;
             case "mpatrol":
                 PutTile(0x8041);
                 roms["tx"][14] = 0x80;
@@ -580,20 +422,6 @@ internal static class ArcadeChecks
                 prom[0xae] = prom[0xb8] = 11;
                 prom.AsSpan(0x80, 16).CopyTo(prom.AsSpan(0x90, 16));
                 expectedPixel = 0xff000000;
-                break;
-            case "elevator":
-                new byte[] { 0x3e, 1, 0x32, 0x40, 0xc4, 0x32, 0x08, 0x90,
-                    0x3e, 0xfe, 0x32, 0x02, 0xd2, 0x3e, 0x3f, 0x32, 0x03, 0xd2,
-                    0x3e, 0x10, 0x32, 0x00, 0xd6, 0x76 }.CopyTo(roms["maincpu"], 0);
-                roms["audiocpu"][0] = 0x76;
-                roms["proms"][13] = 1;
-                x = 11;
-                break;
-            case "mario":
-                PutTile(0x7480);
-                Array.Fill(roms["proms"], (byte)255);
-                roms["proms"][65] = 31;
-                roms["gfx1"][9] = 0x80;
                 break;
             case "kungfum":
                 PutTile(0xd010);
@@ -886,60 +714,6 @@ internal static class ArcadeChecks
         for (int i = 0; i < 8; i++) tone.RunFrame(Controls.None);
         Check(Math.Abs(tone.Audio[42] - tone.Audio[66]) > 500, "Galaxian VOL2 adds the counter's divide-by-16 tap");
         Check(Math.Abs(tone.Audio[42] - tone.Audio[90]) < 25, "Galaxian VOL2 waveform repeats after sixteen ticks");
-    }
-
-    private static void MarioDac()
-    {
-        var rom = new byte[0x1000];
-        byte[] main = [0x9a, 0xdf, 0x27, 0xe3, 0x90, 0x05, 0x04, 0x06];
-        byte[] interrupt = [0x23, 0x20, 0x90, 0x93];
-        main.CopyTo(rom, 0x800);
-        interrupt.CopyTo(rom, 3);
-        rom[0x300] = 0x60;
-        rom[0xb00] = 0xff;
-
-        var sound = new Arcade.MarioBros.MarioSound(rom);
-        short sample = 0;
-        for (int i = 0; i < 128; i++) sample = sound.Sample();
-        Check(sample is < -10_000 and > -11_000, "Mario Bros. MOVP3 reads the external ROM in bank zero");
-
-        sound.Interrupt = true;
-        sound.Sample();
-        sound.Interrupt = false;
-        for (int i = 0; i < 128; i++) sample = sound.Sample();
-        Check(sample is < -3_000 and > -4_000, "Mario Bros. sound interrupt writes the DAC from bank zero");
-
-        byte[] carrier = [0x23, 0, 0x90, 0x23, 255, 0x90, 0x04, 0x00];
-        carrier.CopyTo(rom, 0x800);
-        sound = new Arcade.MarioBros.MarioSound(rom);
-        for (int i = 0; i < 48_000; i++) sound.Sample();
-        for (int i = 0; i < 128; i++)
-            Check(Math.Abs((int)sound.Sample()) < 40, "Mario Bros. DAC suppresses ultrasonic switching");
-    }
-
-    private static void MarioDiscreteEffects()
-    {
-        var mario = new Arcade.MarioBros.MarioSound(new byte[0x1000]);
-        var luigi = new Arcade.MarioBros.MarioSound(new byte[0x1000]);
-        mario.Walk(0);
-        luigi.Walk(1);
-        var step = new short[2400];
-        var otherStep = new short[step.Length];
-        for (int i = 0; i < step.Length; i++)
-        {
-            step[i] = mario.Sample();
-            otherStep[i] = luigi.Sample();
-        }
-        Check(step.Max() > 4000 && step.Min() < -4000, "Mario Bros. footsteps pulse and ring through the mixer");
-        Check(otherStep.Max() > 4000 && !step.SequenceEqual(otherStep), "Mario and Luigi use different step oscillators");
-
-        var skid = new Arcade.MarioBros.MarioSound(new byte[0x1000]);
-        skid.WriteLatch(7, 1);
-        for (int i = 0; i < 480; i++)
-            Check(skid.Sample() == 0, "Mario Bros. skid waits for release of the active-low trigger");
-        skid.WriteLatch(7, 0);
-        for (int i = 0; i < step.Length; i++) step[i] = skid.Sample();
-        Check(step.Max() > 2000 && step.Min() < -1000, "Mario Bros. skid oscillator produces a decaying sweep");
     }
 
     private static void DonkeyKongDac()

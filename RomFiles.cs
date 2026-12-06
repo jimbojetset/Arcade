@@ -53,12 +53,6 @@ internal static class RomFiles
     {
         string folder = Path.Combine(root, game.Id);
         string archivePath = Path.Combine(folder, game.Id + ".zip");
-        if (game.Id == "digdug" && !File.Exists(archivePath) && !File.Exists(Path.Combine(folder, "dd1a.1")))
-        {
-            string alternate = Path.Combine(root, "digdug1");
-            if (File.Exists(Path.Combine(alternate, "dd1a.1")))
-                folder = alternate;
-        }
         var regions = game.Chips.GroupBy(x => x.Region).ToDictionary(
             group => group.Key, group => new byte[group.Max(x => x.Offset + x.Length)]);
         using ZipArchive? zip = File.Exists(archivePath) ? OpenArchive(archivePath, game.Id) : null;
