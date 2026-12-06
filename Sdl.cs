@@ -143,6 +143,14 @@ internal sealed unsafe partial class Sdl : IDisposable
         return keys;
     }
 
+    public (bool Advance, bool Manual, bool ResetScore) DefenderServiceButtons()
+    {
+        byte* state = SDL_GetKeyboardState(out int count);
+        return (Pressed(59), Pressed(60), Pressed(61));
+
+        bool Pressed(int scancode) => scancode < count && state[scancode] != 0;
+    }
+
     public Controls JoystickControls(out StickInput stick)
     {
         stick = default;

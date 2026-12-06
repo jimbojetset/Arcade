@@ -13,6 +13,7 @@ foreach (var test in tests)
 
 Console.WriteLine($"{tests.Length} focused Z80 tests passed.");
 Mc6809Checks.Run();
+Mc6808Checks.Run();
 ArcadeChecks.Run();
 if (args is ["--sdl"])
     ArcadeChecks.RunSdl();

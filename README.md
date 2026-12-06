@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for 24 games, built with .NET 10 and SDL 3 using shared Z80 and 6502 CPU cores.
+Arcade is a desktop emulator for 24 games, built with .NET 10 and SDL 3 using shared Z80, 6502 and 6809 CPU cores.
 
 ## Getting started
 
@@ -68,7 +68,7 @@ Arkanoid uses left and right to turn the spinner. The farther you tilt the analo
 
 In Lunar Lander, use Left and Right to rotate, Up or Z to thrust, X to abort, and C or 2 to select the mission. Pushing an analog stick up varies the thrust. In Battlezone, use Up and Down to drive, Left and Right to turn, and Z to fire. Both games use 1 to start after inserting the required coins.
 
-Bubble Bobble and Rampage also take player-two input on **WASD** and **F/G**. In Rampage, player three uses **IJKL** and **U/O**. In Rampage, Player 1 punches with Z and jumps with X. After inserting a coin, press 1 or X to start as George. Other players join with their jump button. [Defender controls and disk setup](ROMs/defender/README.md)
+Bubble Bobble and Rampage also take player-two input on **WASD** and **F/G**. In Rampage, player three uses **IJKL** and **U/O**. In Rampage, Player 1 punches with Z and jumps with X. After inserting a coin, press 1 or X to start as George. Other players join with their jump button. [Defender controls and ROM setup](ROMs/defender/README.md)
 
 F1 pauses the game and opens its DIP switches. Use the on-screen arrows to change a setting. Press F1 again or close that window to apply the settings and restart the game. Returning to the Arcade menu or quitting restores the default switch settings for the next launch.
 

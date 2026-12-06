@@ -356,6 +356,11 @@ internal static class Cabinet
                     Controls input = (Controls)buttons & GameControls;
                     if (board is SpaceInvadersBoard)
                         input |= (Controls)keys & (Controls.InvadersEgg1 | Controls.InvadersEgg2 | Controls.InvadersTilt);
+                    if (board is Defender.DefenderBoard defender)
+                    {
+                        var (advance, manual, resetScore) = sdl.DefenderServiceButtons();
+                        defender.SetServiceButtons(advance, manual, resetScore);
+                    }
                     board.RunFrame(input, stick);
                     highScores?.Update();
                 }

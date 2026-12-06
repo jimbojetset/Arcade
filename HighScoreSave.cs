@@ -109,7 +109,7 @@ internal sealed class HighScoreSave
 
     private static string RomSetId(GameDefinition game)
     {
-        var chips = game.Chips.Where(chip => chip.Required)
+        var chips = game.Chips.Where(chip => chip.Required && chip.AffectsHighScores)
             .OrderBy(chip => chip.Region, StringComparer.Ordinal)
             .ThenBy(chip => chip.Offset)
             .ThenBy(chip => chip.Sha1, StringComparer.Ordinal)

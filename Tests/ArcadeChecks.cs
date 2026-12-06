@@ -18,6 +18,7 @@ internal static class ArcadeChecks
         AtariVectorBoardWiring();
         BattlezoneSoundBoard();
         LandscapeSoundAndStorage();
+        DefenderArcadeBoard();
         GalagaCocktailCharacters();
         PhoenixVideoPages();
         NmiBoards();
@@ -187,6 +188,75 @@ internal static class ArcadeChecks
         }
     }
 
+    private static void DefenderArcadeBoard()
+    {
+        var game = Game("defender");
+        var regions = Regions(game);
+        byte[] program = regions["maincpu"];
+        new byte[] { 0x10, 0xce, 0xbf, 0xff, 0x7c, 0xb0, 0x01, 0x1c, 0xef, 0x20, 0xfe }.CopyTo(program, 0);
+        new byte[] { 0xb6, 0xcc, 0x00, 0xb6, 0xcc, 0x02, 0x7c, 0xb0, 0x00, 0x3b }.CopyTo(program, 0x100);
+        program[0x2ff8] = 0xd1;
+        program[0x2ffe] = 0xd0;
+        regions["banked"][0] = 0x12;
+        regions["banked"][0x6000] = 0x34;
+
+        byte[] sound = regions["soundcpu"];
+        byte[] soundReset =
+        [
+            0x8e, 0x00, 0x7f, 0x86, 0xff, 0xb7, 0x04, 0x00,
+            0x86, 0x04, 0xb7, 0x04, 0x01, 0x86, 0x07, 0xb7, 0x04, 0x03,
+            0x0e, 0x3e, 0x20, 0xfd
+        ];
+        soundReset.CopyTo(sound, 0);
+        new byte[] { 0xf6, 0x04, 0x02, 0xf7, 0x84, 0x00, 0x3b }.CopyTo(sound, 0x100);
+        sound[0x7f8] = 0xf9;
+        sound[0x7fe] = 0xf8;
+
+        var board = game.Boot(regions);
+        var bus = (IMc6809Bus)board;
+        bus.WriteMemory(0xd000, 1);
+        Check(bus.ReadMemory(0xc000) == 0x12, "Defender selects bank 1 at C000");
+        bus.WriteMemory(0xdfff, 7);
+        Check(bus.ReadMemory(0xc000) == 0x34, "Defender selects bank 7 from the D-page write decode");
+        bus.WriteMemory(0xd000, 0);
+
+        bus.WriteMemory(0xc7ab, 5);
+        bus.WriteMemory(0xcc01, 7);
+        bus.WriteMemory(0xcc03, 7);
+        bus.WriteMemory(0xcc05, 4);
+        bus.WriteMemory(0xcc07, 4);
+        board.RunFrame(Controls.Coin | Controls.Start1 | Controls.Up | Controls.Down | Controls.Right | Controls.Fire);
+        Check(bus.ReadMemory(0xc4ab) == 0xf5, "Defender mirrors its four-bit battery RAM");
+        Check(bus.ReadMemory(0xb000) == 5, "Defender scan counters assert and acknowledge the 6809 IRQ");
+        Check(bus.ReadMemory(0xcc00) == 0x11 && bus.ReadMemory(0xcc04) == 0xa3 && bus.ReadMemory(0xcc06) == 1,
+            "Defender coin, start, movement and attack switches reach their PIA pins");
+
+        var restored = game.Boot(regions);
+        Check(restored.HighScores!.TryRestoreHighScores(board.HighScores!.ReadHighScores()),
+            "Defender accepts its saved battery RAM");
+        restored.RunFrame(Controls.None);
+        Check(((IMc6809Bus)restored).ReadMemory(0xc4ab) == 0xf5, "Defender restores CMOS before game code reads it");
+
+        bus.WriteMemory(0xcc03, 0);
+        bus.WriteMemory(0xcc02, 0x3f);
+        bus.WriteMemory(0xcc03, 4);
+        bus.WriteMemory(0xcc02, 0x3f);
+        board.RunFrame(Controls.None);
+        bus.WriteMemory(0xcc02, 0x3e);
+        board.RunFrame(Controls.None);
+        Check(board.Audio.ToArray().Max() > 1000,
+            "Defender's 6808 wakes on the sound PIA interrupt and writes to the mirrored DAC port");
+        for (int i = 0; i < 60; i++) board.RunFrame(Controls.None);
+        Check(board.Audio.ToArray().All(sample => Math.Abs((int)sample) < 2),
+            "Defender blocks the DAC DC level after the command settles");
+
+        for (int i = 0; i < 185; i++) board.RunFrame(Controls.None);
+        Check(bus.ReadMemory(0xb001) == 1, "Defender leaves the watchdog idle during power-on diagnostics");
+        bus.WriteMemory(0xc3ff, 0x39);
+        for (int i = 0; i < 185; i++) board.RunFrame(Controls.None);
+        Check(bus.ReadMemory(0xb001) == 2, "Defender resets after the armed watchdog expires");
+    }
+
     private static void MenuNavigation()
     {
         string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "mooncrst", "bzone", "falconz", "defender",
@@ -341,34 +411,6 @@ internal static class ArcadeChecks
         input.WritePort(6, 0x21);
         board.RunFrame(Controls.None);
         Check(board.Audio.ToArray().Any(sample => sample < -100), "Rampage sound IRQ returns and accepts the next command");
-
-        var defender = Game("defender");
-        regions = Regions(defender);
-        regions["floppy"][80 * 512] = 0x13;
-        var sam = defender.Boot(regions);
-        var bus = (IZ80Bus)sam;
-        bus.WritePort(0xe3, 4);
-        bus.WritePort(0xe0, 0x1b);
-        bus.WritePort(0xe2, 1);
-        bus.WritePort(0xe0, 0x80);
-        bus.ReadPort(0xe0);
-        bus.ReadPort(0xe0);
-        Check((bus.ReadPort(0xe0) & 3) == 3 && bus.ReadPort(0xe3) == 0x13, "SAM reads the boot sector");
-        WriteClock(bus, 14, (byte)'S');
-        WriteClock(bus, 15, (byte)'D');
-        WriteClock(bus, 16, (byte)'A');
-        WriteClock(bus, 91, 0x23);
-        var saved = sam.HighScores!.ReadHighScores();
-        var fresh = defender.Boot(regions);
-        Check(saved.Length == 78 && fresh.HighScores!.TryRestoreHighScores(saved), "Defender restores Dallas score bytes");
-        ((IZ80Bus)fresh).WritePort(0xef, 16);
-        Check(((IZ80Bus)fresh).ReadPort(0x1ef) == 'A', "Defender score initials reappear on the Dallas bus");
-
-        static void WriteClock(IZ80Bus bus, byte address, byte value)
-        {
-            bus.WritePort(0xef, address);
-            bus.WritePort(0x1ef, value);
-        }
 
         void WriteSoundRom(int offset, ReadOnlySpan<byte> program)
         {
@@ -567,9 +609,13 @@ internal static class ArcadeChecks
                 expectedPixel = 0xff000000;
                 break;
             case "defender":
-                new byte[] { 0x01, 0xf8, 0x01, 0x3e, 0x22, 0xed, 0x79, 0x3e, 0x60, 0xd3, 0xfc,
-                    0x3e, 0, 0xd3, 0xfb, 0x3e, 0x10, 0x32, 0, 0x80, 0x76 }.CopyTo(roms["firmware"], 0);
-                expectedPixel = 0xffda0000;
+                new byte[] { 0x86, 7, 0xb7, 0xc0, 1, 0x86, 0x10, 0xb7, 6, 7, 0x20, 0xfe }
+                    .CopyTo(roms["maincpu"], 0);
+                roms["maincpu"][0x2ffe] = 0xd0;
+                roms["soundcpu"][0] = 0x20;
+                roms["soundcpu"][1] = 0xfe;
+                roms["soundcpu"][0x7fe] = 0xf8;
+                expectedPixel = 0xffff0000;
                 break;
             default: throw new InvalidOperationException($"Missing fixture for {game.Id}");
         }

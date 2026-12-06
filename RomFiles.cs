@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 namespace Arcade;
 
 internal sealed record RomChip(string Name, int Length, string Sha1, string Region, int Offset, bool Required = true,
-    string? AlternateName = null);
+    string? AlternateName = null, bool AffectsHighScores = true);
 
 internal readonly record struct RomStatus(bool Ready, string Label, string Detail);
 
