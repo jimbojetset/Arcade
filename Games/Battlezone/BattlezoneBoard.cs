@@ -6,6 +6,7 @@ internal sealed partial class BattlezoneBoard : IGameBoard
 {
     private const int Width = 800, Height = 600;
     private const int CpuClock = 1_512_000, NmiPeriod = 6_144, FrameClocks = 6 * NmiPeriod;
+    private const int AudioRate = 48_000;
     private const int WatchdogClocks = 3 * CpuClock;
     private const int ScoreTable = 0x300, ScoreTableLength = 0x3c;
 
@@ -15,11 +16,12 @@ internal sealed partial class BattlezoneBoard : IGameBoard
     private readonly MathBox math = new();
     private readonly TankSound sound = new();
     private readonly HighScoreRam scores;
-    private readonly short[] samples = new short[48_000 * FrameClocks / CpuClock];
+    private readonly short[] samples = new short[(AudioRate * FrameClocks + CpuClock - 1) / CpuClock];
     private uint dips = Game.DefaultDips;
     private long clock, frameClock, watchdogDeadline = WatchdogClocks, nextNmi = NmiPeriod;
     private Controls controls;
     private byte tankInputs;
+    private int sampleCount;
     private bool scoresReady;
 
     private BattlezoneBoard(IReadOnlyDictionary<string, byte[]> roms)
@@ -35,7 +37,7 @@ internal sealed partial class BattlezoneBoard : IGameBoard
     }
 
     public uint[] Pixels => vectors.Pixels;
-    public ReadOnlySpan<short> Audio => samples;
+    public ReadOnlySpan<short> Audio => samples.AsSpan(0, sampleCount);
     public IHighScoreBoard HighScores => scores;
     public void SetDips(uint settings) => dips = settings;
 
@@ -96,20 +98,18 @@ internal sealed partial class BattlezoneBoard : IGameBoard
         if ((input & Controls.Start1) != 0) tankInputs |= 0x20;
         if ((input & Controls.Start2) != 0) tankInputs |= 0x40;
 
-        for (int i = 0; i < samples.Length; i++)
+        long firstSample = frameClock * AudioRate / CpuClock;
+        long lastSample = (frameClock + FrameClocks) * AudioRate / CpuClock;
+        sampleCount = (int)(lastSample - firstSample);
+        for (int i = 0; i < sampleCount; i++)
         {
-            long deadline = frameClock + (i + 1) * FrameClocks / samples.Length;
-            while (clock < deadline)
-            {
-                if (clock >= watchdogDeadline)
-                    ResetHardware();
-                if (cpu.StepInstruction() == 0)
-                    AdvanceHardware(1);
-            }
+            long deadline = (firstSample + i + 1) * CpuClock / AudioRate;
+            RunUntil(deadline);
             samples[i] = sound.Sample();
         }
 
         frameClock += FrameClocks;
+        RunUntil(frameClock);
         vectors.Present();
         if (!ServiceMode)
         {
@@ -120,6 +120,17 @@ internal sealed partial class BattlezoneBoard : IGameBoard
             }
             else if (scoresReady)
                 scores.Capture();
+        }
+    }
+
+    private void RunUntil(long deadline)
+    {
+        while (clock < deadline)
+        {
+            if (clock >= watchdogDeadline)
+                ResetHardware();
+            if (cpu.StepInstruction() == 0)
+                AdvanceHardware(1);
         }
     }
 

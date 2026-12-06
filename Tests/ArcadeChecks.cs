@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using Arcade;
 using Arcade.CPU;
+using Arcade.CPU.Mos6502;
 
 internal static class ArcadeChecks
 {
@@ -15,6 +16,7 @@ internal static class ArcadeChecks
             DrawTile(game);
         DipSwitchWiring();
         AtariVectorBoardWiring();
+        BattlezoneSoundBoard();
         LandscapeSoundAndStorage();
         GalagaCocktailCharacters();
         PhoenixVideoPages();
@@ -65,7 +67,7 @@ internal static class ArcadeChecks
         landerBoard.SetDips(0x92);
         Check(landerBoard.HighScores!.TryRestoreHighScores([0x25, 0x01]), "Lunar Lander accepts a saved BCD score");
         landerBoard.RunFrame(Controls.Left, new StickInput(0, short.MinValue));
-        byte[] landerRam = Read6502Ram(landerBoard);
+        byte[] landerRam = AtariBus(landerBoard).Memory;
         Check(landerRam.AsSpan(0, 4).SequenceEqual(new byte[] { 0xfe, 0xfd, 0xfe, 0x80 }),
             "Lunar Lander reads DIP pairs, analog thrust and rotation");
         Check(landerBoard.HighScores.ReadHighScores().SequenceEqual(new byte[] { 0x50, 0x12 }),
@@ -94,15 +96,69 @@ internal static class ArcadeChecks
         table[0x3b] = 0x16;
         Check(battleBoard.HighScores!.TryRestoreHighScores(table), "Battlezone accepts its score and initials block");
         battleBoard.RunFrame(Controls.Up | Controls.Right | Controls.Fire | Controls.Start1);
-        byte[] battleRam = Read6502Ram(battleBoard);
+        byte[] battleRam = AtariBus(battleBoard).Memory;
         Check(battleRam.AsSpan(0, 4).SequenceEqual(new byte[] { 0x16, 0x24, 0x38, 0x4c }),
             "Battlezone reads both DIP banks, tank controls and the mathbox");
         Check(battleRam.AsSpan(0x300, table.Length).SequenceEqual(table), "Battlezone restores the full score table");
+    }
 
-        static byte[] Read6502Ram(IGameBoard board) =>
-            ((Arcade.CPU.Mos6502.FlatMemoryBus)board.GetType()
-                .GetField("bus", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-                .GetValue(board)!).Memory;
+    private static FlatMemoryBus AtariBus(IGameBoard board) =>
+        (FlatMemoryBus)board.GetType()
+            .GetField("bus", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(board)!;
+
+    private static void BattlezoneSoundBoard()
+    {
+        var game = Game("bzone");
+        var roms = Regions(game);
+        var program = roms["maincpu"];
+        new byte[] { 0x4c, 0x00, 0x50 }.CopyTo(program, 0x5000);
+        program[0x7ffd] = 0x50;
+        var board = game.Boot(roms);
+        board.SetDips(game.DefaultDips | 0x10000);
+        var bus = AtariBus(board);
+
+        bus.WriteByte(0x1840, 0x80);
+        Check(Render(7) == (0, 8192), "Battlezone mutes all sources and delivers the full 48 kHz sample rate");
+        bus.WriteByte(0x1840, 0xa0);
+        Render(82);
+        Check(Render(12).Rms is > 3600 and < 5200, "Battlezone motor idle has its expected mixer level");
+        bus.WriteByte(0x1840, 0xb0);
+        Render(82);
+        Check(Render(12).Rms is > 2600 and < 3650, "Battlezone rev control changes the 555 and motor waveform");
+
+        bus.WriteByte(0x1840, 0x20);
+        Render(20);
+        bus.WriteByte(0x1840, 0x21);
+        Render(8);
+        bus.WriteByte(0x1840, 0x20);
+        Render(2);
+        Check(Render(6).Rms > 400, "Battlezone explosion capacitor sustains a tail after the latch drops");
+        Render(82);
+
+        bus.WriteByte(0x182f, 3);
+        bus.WriteByte(0x1820, 42);
+        bus.WriteByte(0x1821, 0xaa);
+        bus.WriteByte(0x1829, 0);
+        Render(6);
+        Check(Render(12).Rms is > 2050 and < 2950, "Battlezone POKEY passes through the board DAC and mixer");
+        bus.WriteByte(0x1840, 0);
+        Check(Render(3).Rms == 0, "Battlezone sound enable also gates the POKEY output");
+
+        (double Rms, int Count) Render(int frames)
+        {
+            double energy = 0;
+            int count = 0;
+            for (int frame = 0; frame < frames; frame++)
+            {
+                bus.WriteByte(0x1400, 0);
+                board.RunFrame(Controls.None);
+                count += board.Audio.Length;
+                foreach (short sample in board.Audio)
+                    energy += sample * sample;
+            }
+            return (Math.Sqrt(energy / count), count);
+        }
     }
 
     private static void DirectLaunchArguments()
