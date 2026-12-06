@@ -52,3 +52,10 @@ The original Bubble Bobble banner was restored. The landscape PNGs use transpare
 ## Asteroids
 
 The left side uses the full-height left section of Atari's 1979 upright marquee, including the title and surrounding cabinet artwork. The right side is a proportionally scaled crop of a gameplay frame captured in MAME from Atari's revision 4 ROM set. [Atari marquee](https://images.launchbox-app.com/f4bc58bd-8f2a-4103-9e76-b694a362653a.jpg)
+
+## Lunar Lander and Battlezone
+
+Both banners use a crop of the original Atari upright marquee with a gameplay frame captured in Arcade.
+
+- [Lunar Lander marquee](https://gamesdb.launchbox-app.com/games/images/12174-lunar-lander)
+- [Battlezone marquee](https://gamesdb.launchbox-app.com/games/images/34076-battlezone)

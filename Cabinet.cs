@@ -98,10 +98,12 @@ internal static class Cabinet
     public static readonly GameDefinition[] Games =
     [
         SpaceInvadersBoard.Game,
+        LunarLander.LunarLanderBoard.Game,
         Galaxian.GalaxianBoard.Game,
         Asteroids.AsteroidsBoard.Game,
         PacMan.PacManBoard.Game,
         MoonCresta.MoonCrestaBoard.Game,
+        Battlezone.BattlezoneBoard.Game,
         Phoenix.PhoenixBoard.Game,
         Defender.DefenderBoard.Game,
         Scramble.ScrambleBoard.Game,

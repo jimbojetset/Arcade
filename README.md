@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for 22 games, built with .NET 10 and SDL 3 using shared Z80 and 6502 CPU cores.
+Arcade is a desktop emulator for 24 games, built with .NET 10 and SDL 3 using shared Z80 and 6502 CPU cores.
 
 ## Getting started
 
@@ -30,20 +30,20 @@ The menu has three columns and room for nine rows. It reads left to right, then 
 
 | Left | Centre | Right |
 | --- | --- | --- |
-| [Space Invaders](ROMs/invaders/README.md) | [Galaxian](ROMs/galaxian/README.md) | [Asteroids](ROMs/asteroid/README.md) |
-| [Pac-Man](ROMs/pacman/README.md) | [Moon Cresta](ROMs/mooncrst/README.md) | [Phoenix](ROMs/falconz/README.md) |
-| [Defender](ROMs/defender/README.md) | [Scramble](ROMs/scramble/README.md) | [Frogger](ROMs/frogger/README.md) |
-| [Donkey Kong](ROMs/dkong/README.md) | [Galaga](ROMs/galaga/README.md) | [Zaxxon](ROMs/zaxxon/README.md) |
-| [Ms. Pac-Man](ROMs/mspacman/README.md) | [Moon Patrol](ROMs/mpatrol/README.md) | [Donkey Kong Jr.](ROMs/dkongjr/README.md) |
-| [Bomb Jack](ROMs/bombjack/README.md) | [1942](ROMs/1942/README.md) | [Kung-Fu Master](ROMs/kungfum/README.md) |
-| [Commando](ROMs/commando/README.md) | [Arkanoid](ROMs/arkanoid/README.md) | [Bubble Bobble](ROMs/bublbobl/README.md) |
-| [Rampage](ROMs/rampage/README.md) |  |  |
+| [Space Invaders](ROMs/invaders/README.md) | [Lunar Lander](ROMs/llander/README.md) | [Galaxian](ROMs/galaxian/README.md) |
+| [Asteroids](ROMs/asteroid/README.md) | [Pac-Man](ROMs/pacman/README.md) | [Moon Cresta](ROMs/mooncrst/README.md) |
+| [Battlezone](ROMs/bzone/README.md) | [Phoenix](ROMs/falconz/README.md) | [Defender](ROMs/defender/README.md) |
+| [Scramble](ROMs/scramble/README.md) | [Frogger](ROMs/frogger/README.md) | [Donkey Kong](ROMs/dkong/README.md) |
+| [Galaga](ROMs/galaga/README.md) | [Zaxxon](ROMs/zaxxon/README.md) | [Ms. Pac-Man](ROMs/mspacman/README.md) |
+| [Moon Patrol](ROMs/mpatrol/README.md) | [Donkey Kong Jr.](ROMs/dkongjr/README.md) | [Bomb Jack](ROMs/bombjack/README.md) |
+| [1942](ROMs/1942/README.md) | [Kung-Fu Master](ROMs/kungfum/README.md) | [Commando](ROMs/commando/README.md) |
+| [Arkanoid](ROMs/arkanoid/README.md) | [Bubble Bobble](ROMs/bublbobl/README.md) | [Rampage](ROMs/rampage/README.md) |
 
 Zaxxon synthesizes its sound effects when [WAV sound samples](ROMs/zaxxon/README.md) are unavailable.
 
 ## High scores
 
-Arcade saves each game's scores and ranking tables automatically. Names are saved once the game completes its name-entry screen. The saved records reappear on the game's own scoreboard after relaunch. Files are stored per ROM set under `Arcade/HighScores/` in your user application data directory.
+Arcade saves each game's scores and ranking tables automatically. Names are saved once the game completes its name-entry screen. The saved records reappear on the game's own scoreboard after relaunch. Lunar Lander shows the saved best score during its opening attract display. Files are stored per ROM set under `Arcade/HighScores/` in your user application data directory.
 
 ## Controls
 
@@ -65,6 +65,8 @@ Arcade saves each game's scores and ranking tables automatically. Names are save
 Use a joystick's stick or directional hat to move in the menu and in games. Press its first button to launch the highlighted game. Its first three buttons act as `Z`, `X`, and `C`. On an SDL-mapped gamepad, use the left stick or D-pad to move and the bottom, right, and left face buttons for those actions. Use the keyboard for coin and player start.
 
 Arkanoid uses left and right to turn the spinner. The farther you tilt the analog stick, the faster the spinner turns. In Commando, use Z to fire and X to throw grenades. In Bomb Jack, use Z to jump. In Phoenix, use Z to fire and X to raise the shield. In Asteroids, use Left and Right to rotate, Z to fire, Up or X to thrust, and C for hyperspace.
+
+In Lunar Lander, use Left and Right to rotate, Up or Z to thrust, X to abort, and C or 2 to select the mission. Pushing an analog stick up varies the thrust. In Battlezone, use Up and Down to drive, Left and Right to turn, and Z to fire. Both games use 1 to start after inserting the required coins.
 
 Bubble Bobble and Rampage also take player-two input on **WASD** and **F/G**. In Rampage, player three uses **IJKL** and **U/O**. In Rampage, Player 1 punches with Z and jumps with X. After inserting a coin, press 1 or X to start as George. Other players join with their jump button. [Defender controls and disk setup](ROMs/defender/README.md)
 

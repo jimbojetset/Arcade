@@ -14,6 +14,7 @@ internal static class ArcadeChecks
         foreach (var game in Cabinet.Games)
             DrawTile(game);
         DipSwitchWiring();
+        AtariVectorBoardWiring();
         LandscapeSoundAndStorage();
         GalagaCocktailCharacters();
         PhoenixVideoPages();
@@ -38,6 +39,70 @@ internal static class ArcadeChecks
         KonamiSoundLatch("frogger", 0xd000, 2, 0x80, 0x40, 0x4400);
         KonamiSoundLatch("scramble", 0x8200, 1, 0x40, 0x80, 0x8400);
         Console.WriteLine("Cabinet checks passed, including menu navigation, high-score persistence and synthetic board frames.");
+    }
+
+    private static void AtariVectorBoardWiring()
+    {
+        GameDefinition lander = Game("llander");
+        var landerRoms = Regions(lander);
+        byte[] landerProgram =
+        [
+            0xad, 0x00, 0x28, 0x85, 0x00,
+            0xad, 0x01, 0x28, 0x85, 0x01,
+            0xad, 0x00, 0x2c, 0x85, 0x02,
+            0xad, 0x07, 0x24, 0x85, 0x03,
+            0xa9, 0x40, 0x85, 0x22,
+            0xa9, 0x50, 0x85, 0xa4, 0xa9, 0x12, 0x85, 0xa5,
+            0x4c, 0x21, 0x60
+        ];
+        landerProgram.CopyTo(landerRoms["maincpu"], 0x6001);
+        byte[] nmi = [0x40];
+        nmi.CopyTo(landerRoms["maincpu"], 0x6100);
+        landerRoms["maincpu"][0x7ffb] = 0x61;
+        landerRoms["maincpu"][0x7ffc] = 1;
+        landerRoms["maincpu"][0x7ffd] = 0x60;
+        var landerBoard = lander.Boot(landerRoms);
+        landerBoard.SetDips(0x92);
+        Check(landerBoard.HighScores!.TryRestoreHighScores([0x25, 0x01]), "Lunar Lander accepts a saved BCD score");
+        landerBoard.RunFrame(Controls.Left, new StickInput(0, short.MinValue));
+        byte[] landerRam = Read6502Ram(landerBoard);
+        Check(landerRam.AsSpan(0, 4).SequenceEqual(new byte[] { 0xfe, 0xfd, 0xfe, 0x80 }),
+            "Lunar Lander reads DIP pairs, analog thrust and rotation");
+        Check(landerBoard.HighScores.ReadHighScores().SequenceEqual(new byte[] { 0x50, 0x12 }),
+            "Lunar Lander captures a new best score during a player run");
+
+        GameDefinition battlezone = Game("bzone");
+        var battleRoms = Regions(battlezone);
+        byte[] battleProgram =
+        [
+            0xad, 0x00, 0x0a, 0x85, 0x00,
+            0xad, 0x00, 0x0c, 0x85, 0x01,
+            0xad, 0x28, 0x18, 0x85, 0x02,
+            0xa9, 0x20, 0x8d, 0x64, 0x18, 0xa9, 0x40, 0x8d, 0x66, 0x18,
+            0x8d, 0x7e, 0x18, 0xad, 0x10, 0x18, 0x85, 0x03,
+            0xa9, 5, 0x8d, 0x00, 0x03, 0xa9, 0x38, 0x8d, 0x3b, 0x03,
+            0x4c, 0x2b, 0x50
+        ];
+        battleProgram.CopyTo(battleRoms["maincpu"], 0x5000);
+        nmi.CopyTo(battleRoms["maincpu"], 0x5100);
+        battleRoms["maincpu"][0x7ffb] = 0x51;
+        battleRoms["maincpu"][0x7ffd] = 0x50;
+        var battleBoard = battlezone.Boot(battleRoms);
+        battleBoard.SetDips(0x2416);
+        byte[] table = new byte[0x3c];
+        table[0] = 0x15;
+        table[0x3b] = 0x16;
+        Check(battleBoard.HighScores!.TryRestoreHighScores(table), "Battlezone accepts its score and initials block");
+        battleBoard.RunFrame(Controls.Up | Controls.Right | Controls.Fire | Controls.Start1);
+        byte[] battleRam = Read6502Ram(battleBoard);
+        Check(battleRam.AsSpan(0, 4).SequenceEqual(new byte[] { 0x16, 0x24, 0x38, 0x4c }),
+            "Battlezone reads both DIP banks, tank controls and the mathbox");
+        Check(battleRam.AsSpan(0x300, table.Length).SequenceEqual(table), "Battlezone restores the full score table");
+
+        static byte[] Read6502Ram(IGameBoard board) =>
+            ((Arcade.CPU.Mos6502.FlatMemoryBus)board.GetType()
+                .GetField("bus", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .GetValue(board)!).Memory;
     }
 
     private static void DirectLaunchArguments()
@@ -68,7 +133,7 @@ internal static class ArcadeChecks
 
     private static void MenuNavigation()
     {
-        string[] order = ["invaders", "galaxian", "asteroid", "pacman", "mooncrst", "falconz", "defender",
+        string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "mooncrst", "bzone", "falconz", "defender",
             "scramble", "frogger", "dkong", "galaga", "zaxxon", "mspacman", "mpatrol", "dkongjr", "bombjack",
             "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
@@ -77,7 +142,7 @@ internal static class ArcadeChecks
         Check(Move(0, Sdl.Right) == 1 && Move(1, Sdl.Right) == 2 && Move(2, Sdl.Left) == 1,
             "menu moves across all three columns");
         Check(Move(1, Sdl.Down) == 4 && Move(4, Sdl.Up) == 1, "menu moves within a column");
-        Check(Move(1, Sdl.Up) == 19 && Move(19, Sdl.Down) == 1, "menu wraps at the last populated row");
+        Check(Move(1, Sdl.Up) == 22 && Move(22, Sdl.Down) == 1, "menu wraps at the last populated row");
         Check(Move(3, Sdl.Left) == 3 && Move(2, Sdl.Right) == 2, "menu stays within the row at horizontal edges");
         Check(Cabinet.MoveMenuSelection(16, 17, 1u << Sdl.Right) == 16 &&
             Cabinet.MoveMenuSelection(2, 17, 1u << Sdl.Up) == 14, "menu skips empty slots in a partial row");
@@ -399,6 +464,13 @@ internal static class ArcadeChecks
                 roms["tx"][14] = 0x80;
                 roms["tx_pal"][1] = 7;
                 x = 16 * game.Width;
+                break;
+            case "llander":
+            case "bzone":
+                byte[] idle = [0x4c, 0, 0x70];
+                idle.CopyTo(roms["maincpu"], 0x7000);
+                roms["maincpu"][0x7ffb] = roms["maincpu"][0x7ffd] = 0x70;
+                expectedPixel = 0xff000000;
                 break;
             case "asteroid":
                 byte[] loadVectors = [0xa2, 0, 0xbd, 0, 0x50, 0x9d, 0, 0x40, 0xe8, 0xe0, 10, 0xd0, 0xf5,
