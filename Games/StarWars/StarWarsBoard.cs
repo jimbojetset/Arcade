@@ -97,45 +97,53 @@ internal sealed partial class StarWarsBoard : IVectorGameBoard
     private void DrawVectors()
     {
         float bloom = AtariStarWarsAvg.GetOverdriveStrength(machine.VectorGenerator.LastOverdriveBeamClocks);
-        uint background = (uint)MathF.Round(bloom * 12) * 0x010101;
+        uint background = (uint)MathF.Round(bloom * 6) * 0x010101;
         Array.Fill(pixels, 0xff000000 | background);
         float scaleX = viewportWidth / (65536f * AtariStarWarsAvg.FieldWidth);
         float scaleY = viewportHeight / (65536f * AtariStarWarsAvg.FieldHeight);
-        float beamRadius = 1.25f * Math.Clamp(MathF.Round(viewportHeight / 540f), 1, 8);
+        float radius = (0.42f + 0.10f * bloom) * Math.Clamp(viewportHeight / 540f, 1, 6);
+        float capReach = radius + 0.5f;
+        float exposure = 1.45f + 0.09f * bloom;
 
         foreach (VectorSegment beam in machine.VectorGenerator.Vectors)
         {
-            if ((beam.Red | beam.Green | beam.Blue) == 0) continue;
-            float x = beam.StartX * scaleX, y = beam.StartY * scaleY;
-            float dx = beam.EndX * scaleX - x, dy = beam.EndY * scaleY - y;
-            int steps = Math.Max(1, (int)MathF.Ceiling(Math.Max(MathF.Abs(dx), MathF.Abs(dy))));
-            float brightness = MathF.Sqrt(beam.Intensity / 255f);
-            for (int i = 0; i <= steps; i++)
-            {
-                float atX = x + dx * i / steps, atY = y + dy * i / steps;
-                int left = (int)MathF.Floor(atX - beamRadius);
-                int right = (int)MathF.Ceiling(atX + beamRadius);
-                int top = (int)MathF.Floor(atY - beamRadius);
-                int bottom = (int)MathF.Ceiling(atY + beamRadius);
-                for (int py = top; py <= bottom; py++)
-                for (int px = left; px <= right; px++)
-                {
-                    float nx = (px - atX) / beamRadius, ny = (py - atY) / beamRadius;
-                    float coverage = MathF.Exp(-4 * (nx * nx + ny * ny));
-                    if (coverage >= 1f / 255)
-                        Plot(px, py, coverage);
-                }
-            }
+            if ((beam.Red | beam.Green | beam.Blue) == 0)
+                continue;
 
-            void Plot(int px, int py, float coverage)
+            float x = beam.StartX * scaleX, y = beam.StartY * scaleY;
+            float endX = beam.EndX * scaleX, endY = beam.EndY * scaleY;
+            bool steep = MathF.Abs(endY - y) > MathF.Abs(endX - x);
+            if (steep)
+                (x, y, endX, endY) = (y, x, endY, endX);
+            if (x > endX)
+                (x, y, endX, endY) = (endX, endY, x, y);
+
+            float slope = endX == x ? 0 : (endY - y) / (endX - x);
+            float reach = radius * MathF.Sqrt(1 + slope * slope) + 0.5f;
+            int majorLimit = steep ? viewportHeight : viewportWidth;
+            int minorLimit = steep ? viewportWidth : viewportHeight;
+            int first = Math.Max(0, (int)MathF.Ceiling(x - capReach));
+            int last = Math.Min(majorLimit - 1, (int)MathF.Floor(endX + capReach));
+            int stride = steep ? 1 : viewportWidth;
+            float brightness = exposure * MathF.Sqrt(beam.Intensity / 255f);
+
+            for (int major = first; major <= last; major++)
             {
-                if ((uint)px >= viewportWidth || (uint)py >= viewportHeight) return;
-                float level = Math.Min(1, brightness * coverage * (1.7f + 0.2f * bloom));
-                uint rgb = pixels[py * viewportWidth + px];
-                uint red = Math.Max((rgb >> 16) & 255, (uint)(beam.Red * level));
-                uint green = Math.Max((rgb >> 8) & 255, (uint)(beam.Green * level));
-                uint blue = Math.Max(rgb & 255, (uint)(beam.Blue * level));
-                pixels[py * viewportWidth + px] = 0xff000000 | red << 16 | green << 8 | blue;
+                float along = Math.Clamp(major, x, endX);
+                float center = y + (along - x) * slope;
+                float strength = brightness * Math.Min(1, capReach - MathF.Abs(major - along));
+                int from = Math.Max(0, (int)MathF.Ceiling(center - reach));
+                int to = Math.Min(minorLimit - 1, (int)MathF.Floor(center + reach));
+                int pixelIndex = steep ? major * viewportWidth + from : from * viewportWidth + major;
+                for (int minor = from; minor <= to; minor++, pixelIndex += stride)
+                {
+                    float level = Math.Clamp((reach - MathF.Abs(minor - center)) * strength, 0, 1);
+                    uint pixel = pixels[pixelIndex];
+                    uint r = Math.Max((pixel >> 16) & 255, (uint)(beam.Red * level));
+                    uint g = Math.Max((pixel >> 8) & 255, (uint)(beam.Green * level));
+                    uint b = Math.Max(pixel & 255, (uint)(beam.Blue * level));
+                    pixels[pixelIndex] = 0xff000000 | r << 16 | g << 8 | b;
+                }
             }
         }
     }
