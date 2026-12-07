@@ -246,6 +246,7 @@ internal static class Cabinet
         bool paused = false, showScanlines = true;
         string? message = null;
         var clock = Stopwatch.StartNew();
+        var menu = new MenuCarousel(Games.Length, selected);
         double nextFrame = 0;
 
         void StartBoard(GameDefinition game, IReadOnlyDictionary<string, byte[]> regions)
@@ -288,7 +289,8 @@ internal static class Cabinet
             {
                 if (Pressed(Sdl.Escape))
                     return;
-                int nextSelection = MoveMenuSelection(selected, Games.Length, pressed);
+                menu.Update((Controls)navigation, clock.Elapsed.TotalSeconds);
+                int nextSelection = menu.Selected;
                 if (selected != nextSelection)
                 {
                     selected = nextSelection;
@@ -328,6 +330,7 @@ internal static class Cabinet
                 sdl.ClearAudio();
                 sdl.SetGame(null);
                 nextFrame = clock.Elapsed.TotalSeconds;
+                menu.CentreOn(selected, nextFrame);
             }
             else if (sdl.DipSwitchAction)
             {
@@ -354,7 +357,7 @@ internal static class Cabinet
             if (board is null)
             {
                 status ??= Games.Select(game => RomFiles.Check(roms, game)).ToArray();
-                sdl.DrawMenu(Games, status, selected, message);
+                sdl.DrawMenu(Games, status, menu, message);
             }
             else
             {
@@ -393,21 +396,6 @@ internal static class Cabinet
                 Thread.Sleep(TimeSpan.FromSeconds(nextFrame - now));
         }
         highScores?.Flush();
-    }
-
-    internal static int MoveMenuSelection(int selected, int count, uint pressed)
-    {
-        const int columns = MenuBanners.Columns;
-        int column = selected % columns;
-        if ((pressed & (1u << Sdl.Up)) != 0)
-            return selected >= columns ? selected - columns : column + (count - 1 - column) / columns * columns;
-        if ((pressed & (1u << Sdl.Down)) != 0)
-            return selected + columns < count ? selected + columns : column;
-        if ((pressed & (1u << Sdl.Left)) != 0 && column > 0)
-            return selected - 1;
-        if ((pressed & (1u << Sdl.Right)) != 0 && column + 1 < columns && selected + 1 < count)
-            return selected + 1;
-        return selected;
     }
 
     private static string DefaultRomRoot()

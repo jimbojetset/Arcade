@@ -281,20 +281,38 @@ internal static class ArcadeChecks
             "scramble", "centiped", "frogger", "dkong", "galaga", "zaxxon", "mspacman", "mpatrol", "dkongjr", "starwars",
             "trackfld", "bombjack", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
-        Check(MenuBanners.Columns == 3 && MenuBanners.Rows == 9, "menu reserves three columns and nine rows");
-        Check(MenuBanners.Width == 400 && MenuBanners.Height == 78, "menu preserves banner size");
-        Check(Move(0, Sdl.Right) == 1 && Move(1, Sdl.Right) == 2 && Move(2, Sdl.Left) == 1,
-            "menu moves across all three columns");
-        Check(Move(1, Sdl.Down) == 4 && Move(4, Sdl.Up) == 1, "menu moves within a column");
-        Check(Move(1, Sdl.Up) == 25 && Move(25, Sdl.Down) == 1, "menu wraps at the last populated row");
-        Check(Move(3, Sdl.Left) == 3 && Move(2, Sdl.Right) == 2, "menu stays within the row at horizontal edges");
-        Check(Cabinet.MoveMenuSelection(16, 17, 1u << Sdl.Right) == 16 &&
-            Cabinet.MoveMenuSelection(2, 17, 1u << Sdl.Up) == 14, "menu skips empty slots in a partial row");
-        Check(Cabinet.MoveMenuSelection(2, 27, 1u << Sdl.Up) == 26 &&
-            Cabinet.MoveMenuSelection(26, 27, 1u << Sdl.Down) == 2, "menu wraps across nine full rows");
+        var menu = new MenuCarousel(Cabinet.Games.Length, 0);
+        Check(menu.Selected == 0 && menu.GameAt(-2) == 25 && menu.GameAt(2) == 2 &&
+            MenuCarousel.VisibleCount == 5, "menu opens on the first game with two neighbours on each side");
+        menu.Update(Controls.Right, 0);
+        menu.Update(Controls.Right, 0.025);
+        Check(menu.Selected == 0 && menu.Offset is > 0 and < 0.5f, "menu slides before changing centre");
+        menu.Update(Controls.None, 0.10);
+        Check(menu.Selected == 1 && menu.Offset is < 0 and > -0.5f, "highlight follows the nearest banner");
+        menu.Update(Controls.None, 0.30);
+        Check(menu.Selected == 1 && menu.Offset == 0, "menu settles on the next game");
 
-        static int Move(int selected, int direction) =>
-            Cabinet.MoveMenuSelection(selected, Cabinet.Games.Length, 1u << direction);
+        menu.CentreOn(0, 1);
+        menu.Update(Controls.Left, 1);
+        menu.Update(Controls.None, 1.3);
+        Check(menu.Selected == 26, "left from the first game wraps to the last");
+        menu.Update(Controls.Right, 1.4);
+        menu.Update(Controls.None, 1.7);
+        Check(menu.Selected == 0, "right from the last game wraps to the first");
+        menu.Update(Controls.Up | Controls.Down | Controls.Left | Controls.Right, 1.8);
+        menu.Update(Controls.None, 2);
+        Check(menu.Selected == 0, "vertical and opposing inputs leave the selection in place");
+
+        menu.Update(Controls.Right, 2.1);
+        menu.Update(Controls.Right, 2.35);
+        Check(menu.Selected == 1, "holding the stick waits before repeating");
+        menu.Update(Controls.Right, 2.41);
+        menu.Update(Controls.None, 2.70);
+        Check(menu.Selected == 2, "holding the stick scrolls through the games");
+        var largerMenu = new MenuCarousel(40, 27);
+        largerMenu.Update(Controls.Right, 0);
+        largerMenu.Update(Controls.None, 0.4);
+        Check(largerMenu.Selected == 28 && largerMenu.GameAt(2) == 30, "menu supports more than 27 games");
     }
 
     private static void MsPacManDaughterboard()
@@ -1324,9 +1342,14 @@ internal static class ArcadeChecks
 
     public static void RunSdl()
     {
+        string assets = Path.Combine(AppContext.BaseDirectory, "Assets", "Banners");
+        var (backgroundWidth, backgroundHeight) = PngSize(Path.Combine(assets, "background.png"));
+        Check(backgroundWidth * 3 == backgroundHeight * 4, "menu background is copied at 4:3");
         foreach (GameDefinition entry in Cabinet.Games)
-            Check(File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "Banners", entry.Id + ".png")),
-                $"{entry.Title} marquee is copied to the runtime asset folder");
+        {
+            var (width, height) = PngSize(Path.Combine(assets, entry.Id + ".png"));
+            Check(width > 0 && width == height, $"{entry.Title} has a square runtime banner");
+        }
         string emptyRomRoot = Path.Combine(Path.GetTempPath(), "arcade-sdl-empty-sets");
         Cabinet.Run(emptyRomRoot, frameLimit: 2);
         Cabinet.Run(emptyRomRoot, frameLimit: 2, windowed: true);
@@ -1345,6 +1368,15 @@ internal static class ArcadeChecks
         sdl.DrawGame(game, board.Pixels);
         sdl.SetGame(null);
         Console.WriteLine("SDL 3 menu, texture upload and audio smoke check passed.");
+
+        static (int Width, int Height) PngSize(string path)
+        {
+            using var file = File.OpenRead(path);
+            using var data = new BinaryReader(file);
+            file.Position = 16;
+            return (System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(data.ReadInt32()),
+                System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(data.ReadInt32()));
+        }
     }
 
     private static void Check(bool condition, string description)

@@ -26,19 +26,39 @@ dotnet run -- -G "Donkey Kong"
 
 ## Games
 
-The menu has three columns and room for nine rows. It reads left to right, then top to bottom, in original arcade release order.
+The menu scrolls through the games in original arcade release order. Five square banners sit along the bottom of the window, and the highlighted centre banner shows which game will launch. The list wraps at either end. The menu stretches `Assets/Banners/background.png` to fill the window.
 
-| Left | Centre | Right |
-| --- | --- | --- |
-| [Space Invaders](ROMs/invaders/README.md) | [Lunar Lander](ROMs/llander/README.md) | [Galaxian](ROMs/galaxian/README.md) |
-| [Asteroids](ROMs/asteroid/README.md) | [Pac-Man](ROMs/pacman/README.md) | [Moon Cresta](ROMs/mooncrst/README.md) |
-| [Battlezone](ROMs/bzone/README.md) | [Phoenix](ROMs/falconz/README.md) | [Defender](ROMs/defender/README.md) |
-| [Scramble](ROMs/scramble/README.md) | [Centipede](ROMs/centiped/README.md) | [Frogger](ROMs/frogger/README.md) |
-| [Donkey Kong](ROMs/dkong/README.md) | [Galaga](ROMs/galaga/README.md) | [Zaxxon](ROMs/zaxxon/README.md) |
-| [Ms. Pac-Man](ROMs/mspacman/README.md) | [Moon Patrol](ROMs/mpatrol/README.md) | [Donkey Kong Jr.](ROMs/dkongjr/README.md) |
-| [Star Wars](ROMs/starwars/README.md) | [Track & Field](ROMs/trackfld/README.md) | [Bomb Jack](ROMs/bombjack/README.md) |
-| [1942](ROMs/1942/README.md) | [Kung-Fu Master](ROMs/kungfum/README.md) | [Commando](ROMs/commando/README.md) |
-| [Arkanoid](ROMs/arkanoid/README.md) | [Bubble Bobble](ROMs/bublbobl/README.md) | [Rampage](ROMs/rampage/README.md) |
+To add a game to the menu, put its definition in release order in `Cabinet.Games` and add a square `Assets/Banners/<game-id>.png` with the marquee above a gameplay screenshot.
+
+- [Space Invaders](ROMs/invaders/README.md)
+- [Lunar Lander](ROMs/llander/README.md)
+- [Galaxian](ROMs/galaxian/README.md)
+- [Asteroids](ROMs/asteroid/README.md)
+- [Pac-Man](ROMs/pacman/README.md)
+- [Moon Cresta](ROMs/mooncrst/README.md)
+- [Battlezone](ROMs/bzone/README.md)
+- [Phoenix](ROMs/falconz/README.md)
+- [Defender](ROMs/defender/README.md)
+- [Scramble](ROMs/scramble/README.md)
+- [Centipede](ROMs/centiped/README.md)
+- [Frogger](ROMs/frogger/README.md)
+- [Donkey Kong](ROMs/dkong/README.md)
+- [Galaga](ROMs/galaga/README.md)
+- [Zaxxon](ROMs/zaxxon/README.md)
+- [Ms. Pac-Man](ROMs/mspacman/README.md)
+- [Moon Patrol](ROMs/mpatrol/README.md)
+- [Donkey Kong Jr.](ROMs/dkongjr/README.md)
+- [Star Wars](ROMs/starwars/README.md)
+- [Track & Field](ROMs/trackfld/README.md)
+- [Bomb Jack](ROMs/bombjack/README.md)
+- [1942](ROMs/1942/README.md)
+- [Kung-Fu Master](ROMs/kungfum/README.md)
+- [Commando](ROMs/commando/README.md)
+- [Arkanoid](ROMs/arkanoid/README.md)
+- [Bubble Bobble](ROMs/bublbobl/README.md)
+- [Rampage](ROMs/rampage/README.md)
+
+Menu artwork uses arcade marquee scans and gameplay captures. [Arcade Database](https://adb.arcadeitalia.net/) · [Taito Space Invaders marquee reference](https://arcadewow.co.uk/products/space-invaders-arcade-machine-for-sale)
 
 Zaxxon synthesizes its sound effects when [WAV sound samples](ROMs/zaxxon/README.md) are unavailable.
 
@@ -50,7 +70,7 @@ Arcade saves each game's scores and ranking tables automatically. Names are save
 
 | Key | Action |
 | --- | --- |
-| Arrow keys | Select a game in the menu |
+| Left / Right | Scroll through the menu |
 | Return / Z | Launch the selected game |
 | Arrow keys | Move in game |
 | 5 | Insert coin |
@@ -63,7 +83,7 @@ Arcade saves each game's scores and ranking tables automatically. Names are save
 | F5 | Rescan ROMs from the menu |
 | F6 | Toggle CRT scanlines |
 
-Use a joystick's stick or directional hat to move in the menu and in games. Press its first button to launch the highlighted game. Its first three buttons act as `Z`, `X`, and `C`. On an SDL-mapped gamepad, use the left stick or D-pad to move and the bottom, right, and left face buttons for those actions. Use the keyboard for coin and player start.
+Use a joystick's stick or directional hat to scroll left and right in the menu and to move in games. Press its first button to launch the highlighted game. Its first three buttons act as `Z`, `X`, and `C`. On an SDL-mapped gamepad, use the left stick or D-pad to move and the bottom, right, and left face buttons for those actions. Use the keyboard for coin and player start.
 
 Arkanoid uses left and right to turn the spinner. The farther you tilt the analog stick, the faster the spinner turns. In Commando, use Z to fire and X to throw grenades. In Bomb Jack, use Z to jump. In Phoenix, use Z to fire and X to raise the shield. In Asteroids, use Left and Right to rotate, Z to fire, Up or X to thrust, and C for hyperspace.
 
