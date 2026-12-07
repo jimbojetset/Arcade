@@ -20,6 +20,7 @@ internal sealed partial class LunarLanderBoard
             ], roms => new LunarLanderBoard(roms))
         {
             VectorDisplay = true,
+            RecommendedControls = ControlIcons.Button,
             DefaultDips = 0x80,
             DipSwitches =
             [

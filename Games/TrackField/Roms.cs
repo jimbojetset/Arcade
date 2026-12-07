@@ -25,6 +25,7 @@ internal sealed partial class TrackFieldBoard
         ], roms => new TrackFieldBoard(roms, true))
     {
         DisplayAspect = 4f / 3,
+        RecommendedControls = ControlIcons.Button,
         DefaultDips = 0x59ff,
         DipSwitches = TrackDips(),
         AlternateRomSet = CenturiSet()

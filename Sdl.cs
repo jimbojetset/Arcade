@@ -16,6 +16,13 @@ internal sealed unsafe partial class Sdl : IDisposable
     private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
     private const uint WindowFocusLost = 0x20f, WindowClose = 0x210, KeyDownEvent = 0x300, KeyUpEvent = 0x301, MouseDownEvent = 0x401;
     private static readonly int[] Scancodes = [82, 81, 80, 79, KeyZ, 27, 30, 31, 34, 40, 41, 62, 18, 19, 23];
+    private static readonly (ControlIcons Icon, string File)[] ControlIconFiles =
+    [
+        (ControlIcons.Joystick, "joystick"),
+        (ControlIcons.Button, "button"),
+        (ControlIcons.DualStick, "dual-stick"),
+        (ControlIcons.Mouse, "mouse")
+    ];
     private nint window, renderer, texture, backdrop, audio;
     private int textureWidth, textureHeight;
     private readonly uint windowId;
@@ -28,6 +35,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     private bool captureTrackRunKeys;
     private nint menuBackground;
     private nint[] banners = [];
+    private readonly nint[] controlIcons = new nint[ControlIconFiles.Length];
 
     static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, FindSdl);
 
@@ -496,16 +504,18 @@ internal sealed unsafe partial class Sdl : IDisposable
 
     public void LoadBanners(GameDefinition[] games)
     {
-        ClearBanners();
-        menuBackground = LoadMenuTexture("background");
+        ClearMenuTextures();
+        menuBackground = LoadMenuTexture("Banners", "background");
         banners = new nint[games.Length];
         for (int i = 0; i < games.Length; i++)
-            banners[i] = LoadMenuTexture(games[i].Id);
+            banners[i] = LoadMenuTexture("Banners", games[i].Id);
+        for (int i = 0; i < controlIcons.Length; i++)
+            controlIcons[i] = LoadMenuTexture("Controls", ControlIconFiles[i].File);
     }
 
-    private nint LoadMenuTexture(string name)
+    private nint LoadMenuTexture(string folder, string name)
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Assets", "Banners", name + ".png");
+        string path = Path.Combine(AppContext.BaseDirectory, "Assets", folder, name + ".png");
         if (!File.Exists(path))
             return 0;
 
@@ -543,8 +553,11 @@ internal sealed unsafe partial class Sdl : IDisposable
 
         float bandHeight = height / 3f;
         float stride = Math.Min(width / (float)MenuCarousel.VisibleCount, bandHeight * 0.85f);
-        float size = stride * 0.92f;
-        float y = height - (bandHeight + size) / 2;
+        float iconSize = Math.Min(28, stride * 0.20f);
+        float iconGap = iconSize * 0.24f;
+        float iconRow = iconSize + iconGap;
+        float size = Math.Min(stride * 0.92f, bandHeight - Math.Min(38, bandHeight * 0.19f) - iconRow);
+        float y = height - (bandHeight + size - iconRow) / 2;
         int count = Math.Min(games.Length, MenuCarousel.VisibleCount);
         for (int slot = -count / 2; slot < (count + 1) / 2; slot++)
         {
@@ -555,6 +568,7 @@ internal sealed unsafe partial class Sdl : IDisposable
 
             int index = menu.GameAt(slot);
             float x = (width - size) / 2 + distance * stride;
+            DrawControlIcons(games[index].RecommendedControls, x + size / 2, y - iconRow, iconSize, alpha);
             if (slot == 0)
             {
                 float border = Math.Clamp(stride * 0.018f, 1, 5);
@@ -598,6 +612,28 @@ internal sealed unsafe partial class Sdl : IDisposable
         SDL_RenderPresent(renderer);
     }
 
+    private void DrawControlIcons(ControlIcons controls, float center, float y, float size, byte alpha)
+    {
+        int count = 0;
+        for (int i = 0; i < controlIcons.Length; i++)
+            if (controlIcons[i] != 0 && (controls & ControlIconFiles[i].Icon) != 0)
+                count++;
+
+        float gap = size * 0.18f;
+        float x = center - (count * size + (count - 1) * gap) / 2;
+        for (int i = 0; i < controlIcons.Length; i++)
+        {
+            nint icon = controlIcons[i];
+            if (icon == 0 || (controls & ControlIconFiles[i].Icon) == 0)
+                continue;
+
+            var rect = new Rect(x, y, size, size);
+            if (!SDL_SetTextureAlphaMod(icon, alpha) || !SDL_RenderTexture(renderer, icon, null, &rect))
+                throw Error("SDL control icon draw");
+            x += size + gap;
+        }
+    }
+
     private void Text(float x, float y, string text, uint rgb, float scale = 1, nint target = 0, byte alpha = 255)
     {
         if (target == 0) target = renderer;
@@ -620,13 +656,18 @@ internal sealed unsafe partial class Sdl : IDisposable
     private static void Colour(nint target, uint rgb, byte alpha = 255) =>
         SDL_SetRenderDrawColor(target, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, alpha);
 
-    private void ClearBanners()
+    private void ClearMenuTextures()
     {
         if (menuBackground != 0) SDL_DestroyTexture(menuBackground);
         menuBackground = 0;
         foreach (nint banner in banners)
             if (banner != 0) SDL_DestroyTexture(banner);
         banners = [];
+        for (int i = 0; i < controlIcons.Length; i++)
+        {
+            if (controlIcons[i] != 0) SDL_DestroyTexture(controlIcons[i]);
+            controlIcons[i] = 0;
+        }
     }
 
     public void PlayAudio(ReadOnlySpan<short> samples)
@@ -646,7 +687,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     public void Dispose()
     {
         CloseDipSwitches();
-        ClearBanners();
+        ClearMenuTextures();
         CloseJoystick();
         if (audio != 0) SDL_DestroyAudioStream(audio);
         if (backdrop != 0) SDL_DestroyTexture(backdrop);

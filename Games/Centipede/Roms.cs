@@ -16,6 +16,7 @@ internal sealed partial class CentipedeBoard
     {
         UsesMouse = true,
         DisplayAspect = 3f / 4,
+        RecommendedControls = ControlIcons.Button | ControlIcons.Mouse,
         DefaultDips = 0x0254,
         DipSwitches =
         [

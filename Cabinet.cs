@@ -84,6 +84,15 @@ internal interface IVectorGameBoard : IGameBoard
     void SetViewportSize(int width, int height);
 }
 
+[Flags]
+internal enum ControlIcons
+{
+    Button = 1,
+    Joystick = 2,
+    DualStick = 4,
+    Mouse = 8
+}
+
 internal sealed record GameDefinition(
     string Id, string Title, string Revision, int Width, int Height, int Rotation,
     double FrameRate, RomChip[] Chips, Func<IReadOnlyDictionary<string, byte[]>, IGameBoard> Boot,
@@ -92,6 +101,7 @@ internal sealed record GameDefinition(
     public float? DisplayAspect { get; init; }
     public bool VectorDisplay { get; init; }
     public bool UsesMouse { get; init; }
+    public ControlIcons RecommendedControls { get; init; } = ControlIcons.Joystick | ControlIcons.Button;
     public float DisplayScale { get; init; } = 1;
     public GameDefinition? AlternateRomSet { get; init; }
     public uint DefaultDips { get; init; }

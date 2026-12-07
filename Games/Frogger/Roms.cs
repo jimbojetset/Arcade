@@ -15,6 +15,7 @@ internal sealed partial class FroggerBoard
             new("pr-91.6l", 0x0020, "66648b2b28d3dcbda5bdb2605d1977428939dd3c", "proms", 0x0000),
         ], roms => new FroggerBoard(roms))
     {
+        RecommendedControls = ControlIcons.Joystick,
         DefaultDips = 0,
         DipSwitches =
         [

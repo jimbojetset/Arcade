@@ -23,6 +23,7 @@ internal sealed partial class StarWarsBoard
         UsesMouse = true,
         VectorDisplay = true,
         DisplayAspect = 4f / 3,
+        RecommendedControls = ControlIcons.Button | ControlIcons.Mouse,
         DefaultDips = 0x0298,
         DipSwitches =
         [

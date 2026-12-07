@@ -20,6 +20,7 @@ internal sealed partial class MsPacManBoard
             new("82s126.3m", 0x0100, "0c4d0bee858b97632411c440bea6948a74759746", "namco", 0x0100, Required: false),
         ], roms => new MsPacManBoard(roms))
     {
+        RecommendedControls = ControlIcons.Joystick,
         DefaultDips = 0x9010c9,
         DipSwitches =
         [

@@ -30,6 +30,7 @@ internal sealed partial class TempestBoard
     {
         VectorDisplay = true,
         UsesMouse = true,
+        RecommendedControls = ControlIcons.Button | ControlIcons.Mouse,
         DefaultDips = 0x170000,
         DipSwitches =
         [

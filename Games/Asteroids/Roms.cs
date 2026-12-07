@@ -13,6 +13,7 @@ internal sealed partial class AsteroidsBoard
         ], roms => new AsteroidsBoard(roms))
     {
         VectorDisplay = true,
+        RecommendedControls = ControlIcons.Button,
         DefaultDips = 0x84,
         DipSwitches =
         [

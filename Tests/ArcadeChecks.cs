@@ -1517,6 +1517,11 @@ internal static class ArcadeChecks
             var (width, height) = PngSize(Path.Combine(assets, entry.Id + ".png"));
             Check(width > 0 && width == height, $"{entry.Title} has a square runtime banner");
         }
+        foreach (string icon in new[] { "button", "joystick", "dual-stick", "mouse" })
+        {
+            var (width, height) = PngSize(Path.Combine(AppContext.BaseDirectory, "Assets", "Controls", icon + ".png"));
+            Check(width > 0 && width == height, $"menu has the {icon} control icon");
+        }
         string emptyRomRoot = Path.Combine(Path.GetTempPath(), "arcade-sdl-empty-sets");
         Cabinet.Run(emptyRomRoot, frameLimit: 2);
         Cabinet.Run(emptyRomRoot, frameLimit: 2, windowed: true);
