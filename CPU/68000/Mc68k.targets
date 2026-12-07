@@ -1,0 +1,28 @@
+<Project>
+  <PropertyGroup Condition="'$(BuildM68k)' == 'true'">
+    <Mc68kCompiler Condition="'$(Mc68kCompiler)' == '' and '$(CXX)' != ''">$(CXX)</Mc68kCompiler>
+    <Mc68kCompiler Condition="'$(Mc68kCompiler)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">clang++</Mc68kCompiler>
+    <Mc68kCompiler Condition="'$(Mc68kCompiler)' == ''">c++</Mc68kCompiler>
+    <Mc68kLibrary Condition="$([MSBuild]::IsOSPlatform('Windows'))">Arcade.Mc68k.dll</Mc68kLibrary>
+    <Mc68kLibrary Condition="$([MSBuild]::IsOSPlatform('OSX'))">libArcade.Mc68k.dylib</Mc68kLibrary>
+    <Mc68kLibrary Condition="$([MSBuild]::IsOSPlatform('Linux'))">libArcade.Mc68k.so</Mc68kLibrary>
+    <Mc68kLinkFlags Condition="$([MSBuild]::IsOSPlatform('OSX'))">-dynamiclib -fPIC</Mc68kLinkFlags>
+    <Mc68kLinkFlags Condition="$([MSBuild]::IsOSPlatform('Linux'))">-shared -fPIC</Mc68kLinkFlags>
+    <Mc68kLinkFlags Condition="$([MSBuild]::IsOSPlatform('Windows'))">-shared</Mc68kLinkFlags>
+    <Mc68kBuildDir>$([System.IO.Path]::GetFullPath('$(BaseIntermediateOutputPath)mc68k/$(Configuration)/$(RuntimeIdentifier)', '$(MSBuildProjectDirectory)'))</Mc68kBuildDir>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(BuildM68k)' == 'true'">
+    <Mc68kSource Include="CPU/68000/Native/**/*.cpp" />
+    <Mc68kHeader Include="CPU/68000/Native/**/*.h" />
+    <None Include="$(Mc68kBuildDir)/$(Mc68kLibrary)" TargetPath="$(Mc68kLibrary)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="CPU/68000/Native/Moira/LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="BuildArcadeMc68k" BeforeTargets="AssignTargetPaths" Condition="'$(BuildM68k)' == 'true'"
+          Inputs="@(Mc68kSource);@(Mc68kHeader);$(MSBuildThisFileFullPath)" Outputs="$(Mc68kBuildDir)/$(Mc68kLibrary)">
+    <Error Condition="'$(Mc68kLibrary)' == ''" Text="Building the 68k engine requires macOS, Linux, or Windows." />
+    <MakeDir Directories="$(Mc68kBuildDir)" />
+    <Exec Command="&quot;$(Mc68kCompiler)&quot; -std=c++20 -O2 -DNDEBUG -fvisibility=hidden -DMOIRA_PRECISE_TIMING=true -DMOIRA_EMULATE_ADDRESS_ERROR=true -DMOIRA_EMULATE_BUS_ERROR=true -DMOIRA_ENABLE_DASM=false $(Mc68kLinkFlags) @(Mc68kSource->'&quot;%(FullPath)&quot;', ' ') -o &quot;$(Mc68kBuildDir)/$(Mc68kLibrary)&quot;" WorkingDirectory="$(Mc68kBuildDir)" />
+  </Target>
+</Project>

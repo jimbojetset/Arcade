@@ -17,6 +17,8 @@ Mc6808Checks.Run();
 ArcadeChecks.Run();
 if (args is ["--sdl"])
     ArcadeChecks.RunSdl();
+else if (args is ["--m68k"])
+    Mc68kChecks.Run();
 else if (args.Length != 0)
     RunVectors(args[0], args.Skip(1).ToArray());
 

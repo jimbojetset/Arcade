@@ -18,4 +18,6 @@
     <None Update="Games/Commando/YMFM-LICENSE.txt;Sound/VLM5030-LICENSE.txt;Games/RollingThunder/YMFM-LICENSE.txt;Games/THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <Import Project="CPU/68000/Mc68k.targets" />
+
 </Project>
