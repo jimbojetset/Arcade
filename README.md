@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for 39 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809, 6808, 68000 and 68010 CPU cores.
+Arcade is a desktop emulator for 40 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809, 6808, 68000, 68010 and Ricoh RP2A03 CPU cores.
 
 ## Getting started
 
@@ -62,6 +62,7 @@ To add a game to the menu, set its `ReleaseYear`, put its definition in release 
 - [Yie Ar Kung-Fu](ROMs/yiear/README.md)
 - [Commando](ROMs/commando/README.md)
 - [Gauntlet](ROMs/gauntlet/README.md)
+- [Vs. Super Mario Bros.](ROMs/suprmrio/README.md)
 - [Arkanoid](ROMs/arkanoid/README.md)
 - [Bubble Bobble](ROMs/bublbobl/README.md)
 - [Rampage](ROMs/rampage/README.md)

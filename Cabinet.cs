@@ -153,6 +153,7 @@ internal static class Cabinet
         YieArKungFu.YieArKungFuBoard.Game,
         Commando.CommandoBoard.Game,
         Gauntlet.GauntletBoard.Game,
+        VsSuperMario.VsSuperMarioBoard.Game,
         Arkanoid.ArkanoidBoard.Game,
         BubbleBobble.BubbleBobbleBoard.Game,
         Rampage.RampageBoard.Game,

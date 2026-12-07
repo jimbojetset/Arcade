@@ -8,7 +8,7 @@ internal sealed partial class RoadBlastersBoard : IGameBoard, IMc68kBus, IDispos
 {
     private const int Width = 336, Height = 240, Clock = 7_159_090;
     private const int LineClocks = 456, Lines = 262, FrameClocks = LineClocks * Lines;
-    private const int AdcClocks = 512;
+    private const int AdcClocks = 512, SteeringCenter = 0x40;
     private readonly Mc68k cpu;
     private readonly SoundBoard sound;
     private readonly Slapstic slapstic = new(Slapstic.Part.Atari110);
@@ -22,7 +22,7 @@ internal sealed partial class RoadBlastersBoard : IGameBoard, IMc68kBus, IDispos
     private bool inVblank, videoIrq, objectIrq, adcEnabled, adcReady, eepromUnlocked;
     private uint dips = Game.DefaultDips;
     private Controls controls;
-    private int digitalSteer, steer, pedal;
+    private int digitalSteer, steer = SteeringCenter, pedal;
     private byte adcOutput, adcInput;
 
     public uint[] Pixels { get; } = new uint[Width * Height];
@@ -49,11 +49,12 @@ internal sealed partial class RoadBlastersBoard : IGameBoard, IMc68kBus, IDispos
     {
         controls = input;
         int steerTarget = 0;
-        if ((input & Controls.Left) != 0) steerTarget -= 63;
-        if ((input & Controls.Right) != 0) steerTarget += 63;
+        if ((input & Controls.Left) != 0) steerTarget -= SteeringCenter;
+        if ((input & Controls.Right) != 0) steerTarget += SteeringCenter;
         digitalSteer += Math.Clamp(steerTarget - digitalSteer, -5, 5);
         float axis = stick.Horizontal;
-        steer = (axis == 0 ? digitalSteer : (int)MathF.Round(63 * axis)) & 0x7f;
+        int steeringOffset = axis == 0 ? digitalSteer : (int)MathF.Round(SteeringCenter * axis);
+        steer = Math.Clamp(SteeringCenter - steeringOffset, 0, 0x7f);
         bool accelerate = ((input | stick.Directions) & (Controls.Up | Controls.Fire3 | Controls.Start1)) != 0;
         pedal += Math.Clamp((accelerate ? 255 : 0) - pedal, -64, 64);
 
