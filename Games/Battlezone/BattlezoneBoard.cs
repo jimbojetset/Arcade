@@ -2,7 +2,7 @@ using Arcade.CPU.Mos6502;
 
 namespace Arcade.Battlezone;
 
-internal sealed partial class BattlezoneBoard : IGameBoard
+internal sealed partial class BattlezoneBoard : IVectorGameBoard
 {
     private const int Width = 800, Height = 600;
     private const int CpuClock = 1_512_000, NmiPeriod = 6_144, FrameClocks = 6 * NmiPeriod;
@@ -37,9 +37,12 @@ internal sealed partial class BattlezoneBoard : IGameBoard
     }
 
     public uint[] Pixels => vectors.Pixels;
+    public int ViewportWidth => vectors.Width;
+    public int ViewportHeight => vectors.Height;
     public ReadOnlySpan<short> Audio => samples.AsSpan(0, sampleCount);
     public IHighScoreBoard HighScores => scores;
     public void SetDips(uint settings) => dips = settings;
+    public void SetViewportSize(int width, int height) => vectors.Resize(width, height);
 
     private bool ServiceMode => (dips & 0x10000) != 0;
 

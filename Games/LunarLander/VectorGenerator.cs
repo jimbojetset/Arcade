@@ -8,13 +8,28 @@ internal sealed partial class LunarLanderBoard
     {
         private readonly int[] stack = new int[4];
         private List<Beam> tracing = [], visible = [];
-        private readonly byte[] luminance = new byte[Width * Height];
+        private byte[] luminance = new byte[LunarLanderBoard.Width * LunarLanderBoard.Height];
+        private int width = LunarLanderBoard.Width, height = LunarLanderBoard.Height;
         private int pc, stackPointer, state, operation, horizontal, vertical, intensity, scale, x, y;
         private long nextCycle;
         private bool redraw = true;
 
-        public uint[] Pixels { get; } = new uint[Width * Height];
+        public uint[] Pixels { get; private set; } = new uint[LunarLanderBoard.Width * LunarLanderBoard.Height];
+        public int Width => width;
+        public int Height => height;
         public bool Done { get; private set; } = true;
+
+        public void Resize(int width, int height)
+        {
+            if (width == this.width && height == this.height)
+                return;
+            this.width = width;
+            this.height = height;
+            luminance = new byte[width * height];
+            Pixels = new uint[width * height];
+            redraw = true;
+            Present();
+        }
 
         public void Start(long clock)
         {
@@ -166,10 +181,10 @@ internal sealed partial class LunarLanderBoard
 
         private void Render(Beam line)
         {
-            double x0 = (line.X0 + 10) * (Width / 1045.0), y0 = (782 - line.Y0) * (Height / 801.0);
-            double x1 = (line.X1 + 10) * (Width / 1045.0), y1 = (782 - line.Y1) * (Height / 801.0);
+            double x0 = (line.X0 + 10) * (width / 1045.0), y0 = (782 - line.Y0) * (height / 801.0);
+            double x1 = (line.X1 + 10) * (width / 1045.0), y1 = (782 - line.Y1) * (height / 801.0);
             if ((x0 < -1 && x1 < -1) || (y0 < -1 && y1 < -1) ||
-                (x0 >= Width && x1 >= Width) || (y0 >= Height && y1 >= Height))
+                (x0 >= width && x1 >= width) || (y0 >= height && y1 >= height))
                 return;
 
             bool steep = Math.Abs(y1 - y0) > Math.Abs(x1 - x0);
@@ -186,29 +201,34 @@ internal sealed partial class LunarLanderBoard
 
             double slope = x1 == x0 ? 0 : (y1 - y0) / (x1 - x0);
             int first = Math.Max(0, (int)Math.Round(x0));
-            int last = Math.Min((steep ? Height : Width) - 1, (int)Math.Round(x1));
+            int last = Math.Min((steep ? height : width) - 1, (int)Math.Round(x1));
             double y = y0 + (first - x0) * slope;
+            int beamWidth = Math.Max(1, (int)Math.Round(height / 600.0));
+            int firstOffset = -(beamWidth - 1) / 2;
             for (int x = first; x <= last; x++, y += slope)
             {
                 int row = (int)Math.Floor(y);
                 int lower = (int)(line.Intensity * (y - row));
-                if (steep)
+                for (int offset = firstOffset; offset < firstOffset + beamWidth; offset++)
                 {
-                    Plot(row, x, line.Intensity - lower);
-                    Plot(row + 1, x, lower);
-                }
-                else
-                {
-                    Plot(x, row, line.Intensity - lower);
-                    Plot(x, row + 1, lower);
+                    if (steep)
+                    {
+                        Plot(row + offset, x, line.Intensity - lower);
+                        Plot(row + 1 + offset, x, lower);
+                    }
+                    else
+                    {
+                        Plot(x, row + offset, line.Intensity - lower);
+                        Plot(x, row + 1 + offset, lower);
+                    }
                 }
             }
         }
 
         private void Plot(int x, int y, int level)
         {
-            if ((uint)x >= Width || (uint)y >= Height) return;
-            int pixel = y * Width + x;
+            if ((uint)x >= width || (uint)y >= height) return;
+            int pixel = y * width + x;
             luminance[pixel] = (byte)Math.Min(255, luminance[pixel] + level);
         }
 

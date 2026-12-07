@@ -8,15 +8,30 @@ internal sealed partial class BattlezoneBoard
 
         private readonly int[] stack = new int[4];
         private List<Beam> tracing = [], visible = [];
-        private readonly byte[] luminance = new byte[Width * Height];
+        private byte[] luminance = new byte[BattlezoneBoard.Width * BattlezoneBoard.Height];
+        private int width = BattlezoneBoard.Width, height = BattlezoneBoard.Height;
         private int pc, stackPointer, state, operation, dx, dy, timer, intensity, vectorIntensity, scale, binaryScale;
         private int x = CenterX, y = CenterY;
         private int lowX, highX, lowY, highY;
         private bool lowClip = true, highClip = true, redraw = true;
         private long nextTick;
 
-        public uint[] Pixels { get; } = new uint[Width * Height];
+        public uint[] Pixels { get; private set; } = new uint[BattlezoneBoard.Width * BattlezoneBoard.Height];
+        public int Width => width;
+        public int Height => height;
         public bool Done { get; private set; } = true;
+
+        public void Resize(int width, int height)
+        {
+            if (width == this.width && height == this.height)
+                return;
+            this.width = width;
+            this.height = height;
+            luminance = new byte[width * height];
+            Pixels = new uint[width * height];
+            redraw = true;
+            Present();
+        }
 
         public void Start(long clock)
         {
@@ -181,7 +196,7 @@ internal sealed partial class BattlezoneBoard
             for (int i = 0; i < Pixels.Length; i++)
             {
                 uint level = luminance[i], dim = level >> 3;
-                uint color = i < Width * (Height / 5)
+                uint color = i < width * (height / 5)
                     ? (level << 16) | (dim << 8) | dim
                     : (dim << 16) | (level << 8) | dim;
                 Pixels[i] = 0xff000000u | color;
@@ -191,13 +206,13 @@ internal sealed partial class BattlezoneBoard
 
         private void Render(Beam line)
         {
-            const double horizontal = Width / (580.0 * 65536), vertical = Height / (400.0 * 65536);
+            double horizontal = width / (580.0 * 65536), vertical = height / (400.0 * 65536);
             double x0 = line.X0 * horizontal, y0 = line.Y0 * vertical;
             double x1 = line.X1 * horizontal, y1 = line.Y1 * vertical;
             int left = Math.Max(0, (int)Math.Ceiling(line.Left * horizontal));
-            int right = Math.Min(Width - 1, (int)Math.Floor(line.Right * horizontal));
+            int right = Math.Min(width - 1, (int)Math.Floor(line.Right * horizontal));
             int top = Math.Max(0, (int)Math.Ceiling(line.Top * vertical));
-            int bottom = Math.Min(Height - 1, (int)Math.Floor(line.Bottom * vertical));
+            int bottom = Math.Min(height - 1, (int)Math.Floor(line.Bottom * vertical));
             if (left > right || top > bottom || Math.Max(x0, x1) < left - 1 || Math.Min(x0, x1) > right + 1
                 || Math.Max(y0, y1) < top - 1 || Math.Min(y0, y1) > bottom + 1)
                 return;
@@ -218,17 +233,33 @@ internal sealed partial class BattlezoneBoard
             int first = Math.Max(steep ? top : left, (int)Math.Round(x0));
             int last = Math.Min(steep ? bottom : right, (int)Math.Round(x1));
             double y = y0 + (first - x0) * slope;
-            int minRow = steep ? left : top, maxRow = steep ? right : bottom;
-            int stride = steep ? 1 : Width;
+            int beamWidth = Math.Max(1, (int)Math.Round(height / 600.0));
+            int firstOffset = -(beamWidth - 1) / 2;
             for (int x = first; x <= last; x++, y += slope)
             {
                 int row = (int)Math.Floor(y);
                 int lower = (int)(line.Intensity * (y - row));
-                int index = steep ? x * Width + row : row * Width + x;
-                if (row >= minRow && row <= maxRow)
-                    luminance[index] = (byte)Math.Min(255, luminance[index] + line.Intensity - lower);
-                if (row + 1 >= minRow && row + 1 <= maxRow)
-                    luminance[index + stride] = (byte)Math.Min(255, luminance[index + stride] + lower);
+                for (int offset = firstOffset; offset < firstOffset + beamWidth; offset++)
+                {
+                    if (steep)
+                    {
+                        Plot(row + offset, x, line.Intensity - lower);
+                        Plot(row + 1 + offset, x, lower);
+                    }
+                    else
+                    {
+                        Plot(x, row + offset, line.Intensity - lower);
+                        Plot(x, row + 1 + offset, lower);
+                    }
+                }
+            }
+
+            void Plot(int px, int py, int level)
+            {
+                if (px < left || px > right || py < top || py > bottom)
+                    return;
+                int pixel = py * width + px;
+                luminance[pixel] = (byte)Math.Min(255, luminance[pixel] + level);
             }
         }
 

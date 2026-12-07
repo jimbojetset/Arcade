@@ -2,13 +2,14 @@ using Arcade.StarWars.Hardware;
 
 namespace Arcade.StarWars;
 
-internal sealed partial class StarWarsBoard : IGameBoard
+internal sealed partial class StarWarsBoard : IVectorGameBoard
 {
     private const int Width = 960, Height = 720, FrameClocks = 25_200;
     private readonly StarWarsMachine machine = new();
     private readonly HighScoreRam scores;
     private readonly short[] samples = new short[800];
-    private readonly uint[] pixels = new uint[Width * Height];
+    private uint[] pixels = new uint[Width * Height];
+    private int viewportWidth = Width, viewportHeight = Height;
     private bool initialized, mouseAiming;
 
     private StarWarsBoard(IReadOnlyDictionary<string, byte[]> roms)
@@ -18,8 +19,20 @@ internal sealed partial class StarWarsBoard : IGameBoard
     }
 
     public uint[] Pixels => pixels;
+    public int ViewportWidth => viewportWidth;
+    public int ViewportHeight => viewportHeight;
     public ReadOnlySpan<short> Audio => samples;
     public IHighScoreBoard HighScores => scores;
+
+    public void SetViewportSize(int width, int height)
+    {
+        if (width == viewportWidth && height == viewportHeight)
+            return;
+        viewportWidth = width;
+        viewportHeight = height;
+        pixels = new uint[width * height];
+        DrawVectors();
+    }
 
     public void SetDips(uint settings)
     {
@@ -86,8 +99,9 @@ internal sealed partial class StarWarsBoard : IGameBoard
         float bloom = AtariStarWarsAvg.GetOverdriveStrength(machine.VectorGenerator.LastOverdriveBeamClocks);
         uint background = (uint)MathF.Round(bloom * 12) * 0x010101;
         Array.Fill(pixels, 0xff000000 | background);
-        const float scaleX = Width / (65536f * AtariStarWarsAvg.FieldWidth);
-        const float scaleY = Height / (65536f * AtariStarWarsAvg.FieldHeight);
+        float scaleX = viewportWidth / (65536f * AtariStarWarsAvg.FieldWidth);
+        float scaleY = viewportHeight / (65536f * AtariStarWarsAvg.FieldHeight);
+        float beamRadius = 1.25f * Math.Clamp(MathF.Round(viewportHeight / 540f), 1, 8);
 
         foreach (VectorSegment beam in machine.VectorGenerator.Vectors)
         {
@@ -99,23 +113,29 @@ internal sealed partial class StarWarsBoard : IGameBoard
             for (int i = 0; i <= steps; i++)
             {
                 float atX = x + dx * i / steps, atY = y + dy * i / steps;
-                int px = (int)MathF.Floor(atX), py = (int)MathF.Floor(atY);
-                float fx = atX - px, fy = atY - py;
-                Plot(px, py, (1 - fx) * (1 - fy));
-                Plot(px + 1, py, fx * (1 - fy));
-                Plot(px, py + 1, (1 - fx) * fy);
-                Plot(px + 1, py + 1, fx * fy);
+                int left = (int)MathF.Floor(atX - beamRadius);
+                int right = (int)MathF.Ceiling(atX + beamRadius);
+                int top = (int)MathF.Floor(atY - beamRadius);
+                int bottom = (int)MathF.Ceiling(atY + beamRadius);
+                for (int py = top; py <= bottom; py++)
+                for (int px = left; px <= right; px++)
+                {
+                    float nx = (px - atX) / beamRadius, ny = (py - atY) / beamRadius;
+                    float coverage = MathF.Exp(-4 * (nx * nx + ny * ny));
+                    if (coverage >= 1f / 255)
+                        Plot(px, py, coverage);
+                }
             }
 
             void Plot(int px, int py, float coverage)
             {
-                if ((uint)px >= Width || (uint)py >= Height) return;
-                float level = Math.Min(1, brightness * (0.22f + 1.5f * coverage + 0.2f * bloom));
-                uint rgb = pixels[py * Width + px];
+                if ((uint)px >= viewportWidth || (uint)py >= viewportHeight) return;
+                float level = Math.Min(1, brightness * coverage * (1.7f + 0.2f * bloom));
+                uint rgb = pixels[py * viewportWidth + px];
                 uint red = Math.Max((rgb >> 16) & 255, (uint)(beam.Red * level));
                 uint green = Math.Max((rgb >> 8) & 255, (uint)(beam.Green * level));
                 uint blue = Math.Max(rgb & 255, (uint)(beam.Blue * level));
-                pixels[py * Width + px] = 0xff000000 | red << 16 | green << 8 | blue;
+                pixels[py * viewportWidth + px] = 0xff000000 | red << 16 | green << 8 | blue;
             }
         }
     }

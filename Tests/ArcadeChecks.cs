@@ -718,6 +718,14 @@ internal static class ArcadeChecks
             Check((bus.ReadMemory(0x1281) & 7) == 5, "Track & Field X presses Set");
         }
 
+        if (game.VectorDisplay)
+        {
+            var vectors = (IVectorGameBoard)board;
+            vectors.SetViewportSize(1280, 960);
+            Check(vectors.ViewportWidth == 1280 && vectors.ViewportHeight == 960 &&
+                board.Pixels.Length == 1280 * 960, $"{game.Id} renders at the display viewport size");
+        }
+
         void PutTile(ushort address)
         {
             byte[] code = [0x3e, 1, 0x32, (byte)address, (byte)(address >> 8), 0x76];
@@ -1366,8 +1374,14 @@ internal static class ArcadeChecks
         board.RunFrame(Controls.None);
         sdl.SetGame(game);
         sdl.DrawGame(game, board.Pixels);
+        game = Game("asteroid");
+        board = game.Boot(Regions(game));
+        sdl.SetGame(game);
+        sdl.SetVectorViewport(game, board);
+        board.RunFrame(Controls.None);
+        sdl.DrawGame(game, board);
         sdl.SetGame(null);
-        Console.WriteLine("SDL 3 menu, texture upload and audio smoke check passed.");
+        Console.WriteLine("SDL 3 menu, raster/vector texture upload and audio smoke check passed.");
 
         static (int Width, int Height) PngSize(string path)
         {

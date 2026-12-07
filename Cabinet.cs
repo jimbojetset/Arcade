@@ -77,6 +77,13 @@ internal interface IGameBoard
     void RunFrame(Controls controls, StickInput stick, MouseInput mouse) => RunFrame(controls, stick);
 }
 
+internal interface IVectorGameBoard : IGameBoard
+{
+    int ViewportWidth { get; }
+    int ViewportHeight { get; }
+    void SetViewportSize(int width, int height);
+}
+
 internal sealed record GameDefinition(
     string Id, string Title, string Revision, int Width, int Height, int Rotation,
     double FrameRate, RomChip[] Chips, Func<IReadOnlyDictionary<string, byte[]>, IGameBoard> Boot,
@@ -362,6 +369,7 @@ internal static class Cabinet
             else
             {
                 bool gamePaused = paused || sdl.DipSwitchesOpen;
+                sdl.SetVectorViewport(Games[selected], board);
                 if (!gamePaused)
                 {
                     Controls input = (Controls)buttons & GameControls;
@@ -380,7 +388,7 @@ internal static class Cabinet
                     board.RunFrame(input, stick, mouse);
                     highScores?.Update();
                 }
-                sdl.DrawGame(Games[selected], board.Pixels, gamePaused, screenshot: Pressed(Sdl.Screenshot),
+                sdl.DrawGame(Games[selected], board, gamePaused, screenshot: Pressed(Sdl.Screenshot),
                     showScanlines: showScanlines);
                 sdl.DrawDipSwitches();
                 if (!gamePaused)

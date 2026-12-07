@@ -17,6 +17,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     private const uint WindowClose = 0x210, KeyDownEvent = 0x300, MouseDownEvent = 0x401;
     private static readonly int[] Scancodes = [82, 81, 80, 79, 29, 27, 30, 31, 34, 40, 41, 62, 18, 19, 23];
     private nint window, renderer, texture, backdrop, audio;
+    private int textureWidth, textureHeight;
     private readonly uint windowId;
     private nint joystick, gamepad;
     private int joystickAxes, joystickButtons;
@@ -277,11 +278,10 @@ internal sealed unsafe partial class Sdl : IDisposable
         {
             SDL_DestroyTexture(texture);
             texture = 0;
+            textureWidth = textureHeight = 0;
         }
         if (game is null) return;
-        texture = SDL_CreateTexture(renderer, Argb8888, 1, game.Width, game.Height);
-        if (texture == 0 || !SDL_SetTextureScaleMode(texture, 0))
-            throw Error("SDL framebuffer");
+        SetTextureSize(game.Width, game.Height);
         if (game.Backdrop is string path)
         {
             nint surface = SDL_LoadPNG(Path.Combine(AppContext.BaseDirectory, path));
@@ -295,29 +295,44 @@ internal sealed unsafe partial class Sdl : IDisposable
         }
     }
 
-    public void DrawGame(GameDefinition game, uint[] pixels, bool paused = false, bool screenshot = false,
+    public void SetVectorViewport(GameDefinition game, IGameBoard board)
+    {
+        if (board is not IVectorGameBoard vectors)
+            return;
+        if (!SDL_GetRenderOutputSize(renderer, out int width, out int height))
+            throw Error("SDL renderer size");
+
+        Rect screen = GetGameScreen(game, width, height);
+        bool sideways = game.Rotation is 90 or 270;
+        int viewportWidth = Math.Max(1, (int)MathF.Round(sideways ? screen.H : screen.W));
+        int viewportHeight = Math.Max(1, (int)MathF.Round(sideways ? screen.W : screen.H));
+        vectors.SetViewportSize(viewportWidth, viewportHeight);
+    }
+
+    public void DrawGame(GameDefinition game, IGameBoard board, bool paused = false, bool screenshot = false,
         bool showScanlines = true)
     {
+        int width = game.Width, height = game.Height;
+        if (board is IVectorGameBoard vectors)
+            (width, height) = (vectors.ViewportWidth, vectors.ViewportHeight);
+        DrawGame(game, board.Pixels, width, height, paused, screenshot, showScanlines);
+    }
+
+    public void DrawGame(GameDefinition game, uint[] pixels, bool paused = false, bool screenshot = false,
+        bool showScanlines = true)
+        => DrawGame(game, pixels, game.Width, game.Height, paused, screenshot, showScanlines);
+
+    private void DrawGame(GameDefinition game, uint[] pixels, int pixelWidth, int pixelHeight,
+        bool paused, bool screenshot, bool showScanlines)
+    {
+        SetTextureSize(pixelWidth, pixelHeight);
         fixed (uint* data = pixels)
-            if (!SDL_UpdateTexture(texture, 0, data, game.Width * 4))
+            if (!SDL_UpdateTexture(texture, 0, data, pixelWidth * 4))
                 throw Error("SDL upload");
         if (!SDL_GetRenderOutputSize(renderer, out int width, out int height))
             throw Error("SDL renderer size");
         bool sideways = game.Rotation is 90 or 270;
-        int nativeWidth = sideways ? game.Height : game.Width;
-        int nativeHeight = sideways ? game.Width : game.Height;
-        float scale = Math.Min((float)width / nativeWidth, (float)height / nativeHeight);
-        int screenWidth = (int)MathF.Round(scale * nativeWidth);
-        int screenHeight = (int)MathF.Round(scale * nativeHeight);
-        if (game.DisplayAspect is float aspect)
-        {
-            screenHeight = Math.Min(height, (int)MathF.Round(width / aspect));
-            screenWidth = Math.Min(width, (int)MathF.Round(screenHeight * aspect));
-        }
-        screenWidth = (int)MathF.Round(screenWidth * game.DisplayScale);
-        screenHeight = (int)MathF.Round(screenHeight * game.DisplayScale);
-        var screen = new Rect((width - screenWidth) / 2, (height - screenHeight) / 2,
-            screenWidth, screenHeight);
+        Rect screen = GetGameScreen(game, width, height);
         var rect = game.Rotation switch
         {
             90 => new Rect(screen.X + screen.W, screen.Y, screen.H, screen.W),
@@ -343,6 +358,37 @@ internal sealed unsafe partial class Sdl : IDisposable
             Text(x + 8, y + 6, "PAUSED", 0xffe8b1, 2);
         }
         SDL_RenderPresent(renderer);
+    }
+
+    private void SetTextureSize(int width, int height)
+    {
+        if (texture != 0 && textureWidth == width && textureHeight == height)
+            return;
+        if (texture != 0)
+            SDL_DestroyTexture(texture);
+        texture = SDL_CreateTexture(renderer, Argb8888, 1, width, height);
+        textureWidth = width;
+        textureHeight = height;
+        if (texture == 0 || !SDL_SetTextureScaleMode(texture, 0))
+            throw Error("SDL framebuffer");
+    }
+
+    private static Rect GetGameScreen(GameDefinition game, int width, int height)
+    {
+        bool sideways = game.Rotation is 90 or 270;
+        int nativeWidth = sideways ? game.Height : game.Width;
+        int nativeHeight = sideways ? game.Width : game.Height;
+        float scale = Math.Min((float)width / nativeWidth, (float)height / nativeHeight);
+        int screenWidth = (int)MathF.Round(scale * nativeWidth);
+        int screenHeight = (int)MathF.Round(scale * nativeHeight);
+        if (game.DisplayAspect is float aspect)
+        {
+            screenHeight = Math.Min(height, (int)MathF.Round(width / aspect));
+            screenWidth = Math.Min(width, (int)MathF.Round(screenHeight * aspect));
+        }
+        screenWidth = (int)MathF.Round(screenWidth * game.DisplayScale);
+        screenHeight = (int)MathF.Round(screenHeight * game.DisplayScale);
+        return new((width - screenWidth) / 2, (height - screenHeight) / 2, screenWidth, screenHeight);
     }
 
     private void SaveScreenshot(string gameId, Rect screen)
