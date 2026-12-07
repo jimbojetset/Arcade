@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Arcade.CPU;
+using Arcade.Hardware;
 
 namespace Arcade.Gauntlet;
 
@@ -12,7 +13,7 @@ internal sealed partial class GauntletBoard : IGameBoard, IMc68kBus, IDisposable
     private readonly byte[] program = new byte[0x80000], ram = new byte[0x2000], videoRam = new byte[0x6000];
     private readonly byte[] paletteRam = new byte[0x800], eeprom = new byte[0x200];
     private readonly HighScoreRam scores;
-    private readonly Slapstic104 slapstic = new();
+    private readonly Slapstic slapstic = new(Slapstic.Part.Atari104);
     private uint dips = Game.DefaultDips;
     private long frames, cpuEpoch, watchdog = 8 * FrameCycles;
     private int xscroll, yscroll, drawnLines;
@@ -43,7 +44,7 @@ internal sealed partial class GauntletBoard : IGameBoard, IMc68kBus, IDisposable
 
         Array.Fill(eeprom, (byte)0xff);
         scores = new HighScoreRam(eeprom);
-        alpha = DecodeAlpha(roms["alpha"]);
+        alpha = AtariVideo.DecodeCharacters(roms["alpha"]);
         tiles = DecodeTiles(roms["tiles"]);
         sound = new AudioBoard(this, roms["soundcpu"]);
         cpu = new Mc68k(this, Mc68kModel.Mc68010);
@@ -186,7 +187,7 @@ internal sealed partial class GauntletBoard : IGameBoard, IMc68kBus, IDisposable
         {
             int offset = (int)(address & 0x7ff);
             Store(paletteRam, offset, data, mask);
-            palette[offset >> 1] = DecodeColor(Word(paletteRam, offset));
+            palette[offset >> 1] = AtariVideo.DecodeColor(Word(paletteRam, offset));
             return;
         }
         if ((address & ~0x2cfffeu) == 0x930000)

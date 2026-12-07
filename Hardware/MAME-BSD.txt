@@ -1,6 +1,6 @@
-Parts of the Atari Gauntlet and Sega System 16 hardware implementations use
+Parts of the Atari Gauntlet, Atari System 1, and Sega System 16 hardware implementations use
 hardware descriptions and algorithms from MAME’s Gauntlet, Slapstic, Atari
-motion objects, System 16B, Sega common video, and uPD7759 device sources.
+motion objects, Atari System 1, System 16B, Sega common video, and uPD7759 sources.
 
 Copyright Aaron Giles
 Copyright Juergen Buchmueller, Mike Balfour, Howie Cohen, Olivier Galibert, and Aaron Giles

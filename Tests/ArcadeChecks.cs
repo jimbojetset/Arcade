@@ -549,7 +549,7 @@ internal static class ArcadeChecks
     {
         string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "missile", "mooncrst", "bzone", "falconz", "defender",
             "scramble", "astdelux", "centiped", "frogger", "dkong", "galaga", "tempest", "zaxxon", "mspacman", "robotron", "mpatrol", "dkongjr", "timeplt", "starwars",
-            "trackfld", "bombjack", "kchamp", "1942", "kungfum", "yiear", "commando", "gauntlet", "arkanoid", "bublbobl", "rampage", "outrun", "rthunder", "goldnaxe"];
+            "trackfld", "bombjack", "kchamp", "1942", "kungfum", "yiear", "commando", "gauntlet", "arkanoid", "bublbobl", "rampage", "outrun", "rthunder", "roadblst", "goldnaxe"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         var years = Cabinet.Games.Select(game => game.ReleaseYear);
         Check(years.SequenceEqual(years.Order()), "menu banner years follow release order");
@@ -787,7 +787,7 @@ internal static class ArcadeChecks
         }
     }
 
-    private static void WireOutRunProgram(byte[] sockets, int start, ReadOnlySpan<byte> program, int laneLength = 0x10000)
+    private static void Wire68kProgram(byte[] sockets, int start, ReadOnlySpan<byte> program, int laneLength = 0x10000)
     {
         for (int i = 0; i < program.Length; i++)
         {
@@ -1020,8 +1020,8 @@ internal static class ArcadeChecks
                 ]);
                 break;
             case "goldnaxe":
-                WireOutRunProgram(roms["maincpu"], 0, [0, 0xff, 0xff, 0xf0, 0, 0, 1, 0], 0x40000);
-                WireOutRunProgram(roms["maincpu"], 0x100,
+                Wire68kProgram(roms["maincpu"], 0, [0, 0xff, 0xff, 0xf0, 0, 0, 1, 0], 0x40000);
+                Wire68kProgram(roms["maincpu"], 0x100,
                 [
                     0x33, 0xfc, 0x10, 0x0f, 0, 0x14, 0, 0,
                     0x13, 0xfc, 0, 0x20, 0, 0xc4, 0, 1,
@@ -1029,9 +1029,23 @@ internal static class ArcadeChecks
                     0x60, 0xfe
                 ], 0x40000);
                 break;
+            case "roadblst":
+                expectedPixel = 0xfffe0000;
+                Array.Fill(roms["tiles"], (byte)0xff);
+                roms["proms"][0x200] = 15;
+                Wire68kProgram(roms["bios"], 0, [0, 0x40, 0x1f, 0xf0, 0, 0, 1, 0], 0x4000);
+                Wire68kProgram(roms["bios"], 0x100,
+                [
+                    0x33, 0xfc, 0xff, 0, 0, 0xb0, 0x04, 0,
+                    0x13, 0xfc, 0, 0, 0, 0x8c, 0, 1,
+                    0x13, 0xfc, 0, 0x5a, 0, 0xf0, 0, 1,
+                    0x13, 0xfc, 0, 0xa5, 0, 0xf0, 0, 3,
+                    0x60, 0xfe
+                ], 0x4000);
+                break;
             case "outrun":
-                WireOutRunProgram(roms["maincpu"], 0, [0, 6, 0x7f, 0xf0, 0, 0, 1, 0]);
-                WireOutRunProgram(roms["maincpu"], 0x100,
+                Wire68kProgram(roms["maincpu"], 0, [0, 6, 0x7f, 0xf0, 0, 0, 1, 0]);
+                Wire68kProgram(roms["maincpu"], 0x100,
                 [
                     0x13, 0xfc, 0, 0x02, 0, 0xff, 0xff, 0xe1,
                     0x13, 0xfc, 0, 0x12, 0, 0xff, 0xff, 0xeb,
@@ -1045,8 +1059,8 @@ internal static class ArcadeChecks
                     0x13, 0xfc, 0, 0x20, 0, 6, 0x05, 0x85,
                     0x60, 0xfe
                 ]);
-                WireOutRunProgram(roms["subcpu"], 0, [0, 6, 0x7f, 0xf0, 0, 0, 1, 0]);
-                WireOutRunProgram(roms["subcpu"], 0x100, [0x60, 0xfe]);
+                Wire68kProgram(roms["subcpu"], 0, [0, 6, 0x7f, 0xf0, 0, 0, 1, 0]);
+                Wire68kProgram(roms["subcpu"], 0x100, [0x60, 0xfe]);
                 break;
             case "rthunder":
                 new byte[] { 0x86, 1, 0xb7, 0x01, 0x84, 0x20, 0xfe }.CopyTo(roms["maincpu"], 0x8000);
@@ -1092,7 +1106,7 @@ internal static class ArcadeChecks
             Check(board.HighScores!.ReadHighScores()[..2].SequenceEqual(new byte[] { 0x52, 0xff }),
                 "Gauntlet EEPROM locks again after a byte write");
             Check(bus.ReadWord(0x803000, code) == 0xfffd, "Gauntlet Warrior fire input is active low");
-            var slap = new Arcade.Gauntlet.Slapstic104();
+            var slap = new Arcade.Hardware.Slapstic(Arcade.Hardware.Slapstic.Part.Atari104);
             slap.Access(0x038000, true);
             slap.Access(0x038050, true);
             Check(slap.Bank == 1, "Gauntlet's Slapstic 104 directly selects bank 1");
@@ -1110,6 +1124,24 @@ internal static class ArcadeChecks
             Check(bus.ReadWord(0xffecd0, code) == 0xfdff && bus.ReadWord(0xffec96, code) == 0xee00,
                 "Golden Axe protection board mirrors player and service inputs");
             Check(board.HighScores!.ReadHighScores().Length == 0x38, "Golden Axe snapshots its ranking table");
+        }
+        if (game.Id == "roadblst")
+        {
+            var bus = (IMc68kBus)board;
+            var code = Mc68kFunctionCode.SupervisorData;
+            Check(board.HighScores!.ReadHighScores()[..2].SequenceEqual(new byte[] { 0x5a, 0xff }),
+                "RoadBlasters EEPROM unlock applies to one byte write");
+            Check((bus.ReadWord(0xf60000, code) & 3) == 1, "RoadBlasters laser and special weapon have separate pins");
+            bus.WriteByte(0xf40015, 0, code);
+            board.RunFrame(Controls.Fire2 | Controls.Fire3, new StickInput(short.MaxValue, 0));
+            Check(bus.ReadWord(0xf20000, code) == 0x3f && bus.ReadByte(0xf40015, code) == 64,
+                "RoadBlasters reads signed steering and the converted accelerator");
+            Check((bus.ReadWord(0xf60000, code) & 3) == 2, "RoadBlasters second fire button triggers the special weapon");
+
+            var slap = new Arcade.Hardware.Slapstic(Arcade.Hardware.Slapstic.Part.Atari110);
+            slap.Access(0x080000, true);
+            slap.Access(0x0800c0, true);
+            Check(slap.Bank == 2, "RoadBlasters selects bank 2 through the Slapstic 110");
         }
         if (game.Id == "outrun")
         {

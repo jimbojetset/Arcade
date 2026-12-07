@@ -158,6 +158,7 @@ internal static class Cabinet
         Rampage.RampageBoard.Game,
         OutRun.OutRunBoard.Game,
         RollingThunder.RollingThunderBoard.Game,
+        RoadBlasters.RoadBlastersBoard.Game,
         GoldenAxe.GoldenAxeBoard.Game
     ];
 
