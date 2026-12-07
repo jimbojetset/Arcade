@@ -1,4 +1,5 @@
 using Arcade.CPU;
+using Arcade.Sound;
 
 namespace Arcade.Scramble;
 
@@ -284,6 +285,8 @@ internal sealed partial class ScrambleBoard : IGameBoard, IZ80Bus
         private readonly byte[] ram = new byte[1024];
         private readonly Ay8910 ay = new(1_789_773);
         private readonly Ay8910 ay2 = new(1_789_773);
+        private readonly double[] filtered1 = new double[3], filtered2 = new double[3];
+        private int filterBits1, filterBits2;
 
         public byte ReadMemory(ushort address)
         {
@@ -298,8 +301,8 @@ internal sealed partial class ScrambleBoard : IGameBoard, IZ80Bus
             if ((a & 0x9000) == 0x8000) ram[a & 1023] = value;
             else if ((a & 0x9000) == 0x9000)
             {
-                ay.Filter(a >> 6);
-                ay2.Filter(a);
+                filterBits1 = (a >> 6) & 63;
+                filterBits2 = a & 63;
             }
         }
 
@@ -335,6 +338,26 @@ internal sealed partial class ScrambleBoard : IGameBoard, IZ80Bus
             return (byte)bits;
         }
 
-        public short Sample() => (short)((ay.Sample() + ay2.Sample()) / 2);
+        public short Sample() => (short)((FilteredSample(ay, filterBits1, filtered1) + FilteredSample(ay2, filterBits2, filtered2)) / 2);
+
+        private static int FilteredSample(Ay8910 chip, int filterBits, double[] filtered)
+        {
+            Span<int> channels = stackalloc int[3];
+            chip.SampleChannels(channels);
+            int level = 0;
+            for (int channel = 0; channel < channels.Length; channel++)
+            {
+                double coefficient = ((filterBits >> (2 * channel)) & 3) switch
+                {
+                    1 => 0.08,
+                    2 => 0.2,
+                    3 => 0.06,
+                    _ => 1
+                };
+                filtered[channel] += (channels[channel] - filtered[channel]) * coefficient;
+                level += (int)filtered[channel];
+            }
+            return level;
+        }
     }
 }

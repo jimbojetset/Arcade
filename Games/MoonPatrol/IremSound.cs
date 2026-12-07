@@ -1,3 +1,5 @@
+using Arcade.Sound;
+
 namespace Arcade.MoonPatrol;
 
 internal sealed class IremSound

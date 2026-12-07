@@ -1,7 +1,8 @@
-namespace Arcade.KungFuMaster;
+namespace Arcade.Sound;
 
 internal sealed class Ay8910(int clock)
 {
+    private const int SampleRate = 48_000, ToneDivider = 8;
     private static readonly int[] Volume = [0, 24, 34, 51, 73, 111, 158, 246, 348, 557, 789, 1245, 1768, 2777, 3920, 6144];
     private readonly byte[] registers = new byte[16];
     private readonly int[] toneCounter = new int[3];
@@ -40,23 +41,34 @@ internal sealed class Ay8910(int clock)
 
     public int Sample()
     {
+        AdvanceSample();
+        return Output(0) + Output(1) + Output(2);
+    }
+
+    public void SampleChannels(Span<int> channels)
+    {
+        AdvanceSample();
+        for (int channel = 0; channel < 3; channel++)
+            channels[channel] = Output(channel);
+    }
+
+    private void AdvanceSample()
+    {
         divider += clock;
-        while (divider >= 384000)
+        while (divider >= SampleRate * ToneDivider)
         {
-            divider -= 384000;
+            divider -= SampleRate * ToneDivider;
             Tick();
         }
+    }
 
-        int result = 0;
-        for (int channel = 0; channel < 3; channel++)
-        {
-            bool toneGate = tone[channel] || (registers[7] & (1 << channel)) != 0;
-            bool noiseGate = (noise & 1) != 0 || (registers[7] & (8 << channel)) != 0;
-            int level = registers[8 + channel];
-            int amplitude = Volume[(level & 16) == 0 ? level : envelopeStep ^ attack];
-            result += toneGate && noiseGate ? amplitude : -amplitude;
-        }
-        return result;
+    private int Output(int channel)
+    {
+        bool toneGate = tone[channel] || (registers[7] & (1 << channel)) != 0;
+        bool noiseGate = (noise & 1) != 0 || (registers[7] & (8 << channel)) != 0;
+        int level = registers[8 + channel];
+        int amplitude = Volume[(level & 16) == 0 ? level : envelopeStep ^ attack];
+        return toneGate && noiseGate ? amplitude : -amplitude;
     }
 
     private void Tick()

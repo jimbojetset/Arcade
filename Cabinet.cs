@@ -153,7 +153,8 @@ internal static class Cabinet
         Commando.CommandoBoard.Game,
         Arkanoid.ArkanoidBoard.Game,
         BubbleBobble.BubbleBobbleBoard.Game,
-        Rampage.RampageBoard.Game
+        Rampage.RampageBoard.Game,
+        RollingThunder.RollingThunderBoard.Game
     ];
 
     public static int Start(string[] args)

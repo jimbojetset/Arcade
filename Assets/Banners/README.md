@@ -72,3 +72,7 @@ captured from Arcade.
 ## Yie Ar Kung-Fu
 
 The square carousel banner pairs [Konami’s cabinet marquee](https://adb.arcadeitalia.net/media/mame/machines/yiear/marquee) with a first-stage fight captured in Arcade from the version I ROMs.
+
+## Rolling Thunder
+
+The square carousel banner pairs the [arcade cabinet marquee](https://adb.arcadeitalia.net/media/mame/machines/rthunder/marquee) with a first-stage gameplay capture from Arcade.

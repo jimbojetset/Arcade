@@ -549,7 +549,7 @@ internal static class ArcadeChecks
     {
         string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "missile", "mooncrst", "bzone", "falconz", "defender",
             "scramble", "astdelux", "centiped", "frogger", "dkong", "galaga", "tempest", "zaxxon", "mspacman", "robotron", "mpatrol", "dkongjr", "timeplt", "starwars",
-            "trackfld", "bombjack", "kchamp", "1942", "kungfum", "yiear", "commando", "arkanoid", "bublbobl", "rampage"];
+            "trackfld", "bombjack", "kchamp", "1942", "kungfum", "yiear", "commando", "arkanoid", "bublbobl", "rampage", "rthunder"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         var menu = new MenuCarousel(Cabinet.Games.Length, 0);
         Check(menu.Selected == 0 && menu.GameAt(-2) == order.Length - 2 && menu.GameAt(2) == 2 &&
@@ -987,6 +987,19 @@ internal static class ArcadeChecks
                 roms["proms"][0x142] = 1;
                 roms["proms"][0x31] = 0x3e;
                 break;
+            case "rthunder":
+                new byte[] { 0x86, 1, 0xb7, 0x01, 0x84, 0x20, 0xfe }.CopyTo(roms["maincpu"], 0x8000);
+                new byte[] { 0x86, 0x58, 0xb7, 0x04, 0x01, 0x97, 0x01, 0x20, 0xfe }.CopyTo(roms["subcpu"], 0x8000);
+                roms["maincpu"][0xfffe] = roms["subcpu"][0xfffe] = 0x80;
+                roms["mcu"][0] = 0x20;
+                roms["mcu"][1] = 0xfe;
+                roms["mcu"][0xffe] = 0xf0;
+                Array.Fill(roms["tiles0"], (byte)0xff, 0x10000, 0x8000);
+                Array.Fill(roms["tiles1"], (byte)0xff, 0x8000, 0x4000);
+                roms["tiles0"][19] = 8;
+                roms["proms"][0x401] = 1;
+                roms["proms"][1] = 15;
+                break;
             case "yiear":
                 new byte[] { 0x86, 1, 0xb7, 0x58, 0x81, 0x20, 0xfe }.CopyTo(roms["maincpu"], 0x8000);
                 roms["maincpu"][0xfffe] = 0x80;
@@ -1008,6 +1021,13 @@ internal static class ArcadeChecks
             ((IZ80Bus)board).WriteMemory(0xd001, 1);
             board.RunFrame(Controls.None);
             Check(board.Pixels[^(x + 1)] == expectedPixel, "Moon Patrol flips the score panel within the visible raster");
+        }
+
+        if (game.Id == "rthunder")
+        {
+            var bus = (IMc6809Bus)board;
+            Check(bus.ReadMemory(0x4401) == 0x58 && bus.ReadMemory(0x4001) == 0,
+                "Rolling Thunder shares work RAM between CPUs while the CUS30 overlays the main CPU's low RAM window");
         }
 
         if (game.Id == "yiear")

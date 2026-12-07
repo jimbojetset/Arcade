@@ -1,4 +1,5 @@
 using Arcade.CPU;
+using Arcade.Sound;
 
 namespace Arcade.Frogger;
 
@@ -243,7 +244,8 @@ internal sealed partial class FroggerBoard : IGameBoard, IZ80Bus
     {
         private readonly byte[] ram = new byte[1024];
         private readonly Ay8910 ay = new(1_789_773);
-
+        private readonly double[] filtered = new double[3];
+        private int filterBits;
 
         public byte ReadMemory(ushort address)
         {
@@ -258,7 +260,7 @@ internal sealed partial class FroggerBoard : IGameBoard, IZ80Bus
             if ((a & 0x6000) == 0x4000) ram[a & 1023] = value;
             else if ((a & 0x6000) == 0x6000)
             {
-                ay.Filter(a >> 6);
+                filterBits = (a >> 6) & 63;
             }
         }
 
@@ -292,6 +294,24 @@ internal sealed partial class FroggerBoard : IGameBoard, IZ80Bus
             return (byte)((bits & ~0x28) | ((bits & 0x20) >> 2) | ((bits & 8) << 2));
         }
 
-        public short Sample() => (short)Math.Clamp(ay.Sample() * 6, short.MinValue, short.MaxValue);
+        public short Sample()
+        {
+            Span<int> channels = stackalloc int[3];
+            ay.SampleChannels(channels);
+            int level = 0;
+            for (int channel = 0; channel < channels.Length; channel++)
+            {
+                double coefficient = ((filterBits >> (2 * channel)) & 3) switch
+                {
+                    1 => 0.08,
+                    2 => 0.2,
+                    3 => 0.06,
+                    _ => 1
+                };
+                filtered[channel] += (channels[channel] - filtered[channel]) * coefficient;
+                level += (int)filtered[channel];
+            }
+            return (short)Math.Clamp(level * 6, short.MinValue, short.MaxValue);
+        }
     }
 }

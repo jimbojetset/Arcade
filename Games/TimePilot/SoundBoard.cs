@@ -1,4 +1,5 @@
 using Arcade.CPU;
+using Arcade.Sound;
 
 namespace Arcade.TimePilot;
 
@@ -8,9 +9,12 @@ internal sealed partial class TimePilotBoard
     {
         private const int SoundCrystal = 14_318_181, Divider = 8;
         private static ReadOnlySpan<byte> SoundTimer => [0, 0x10, 0x20, 0x30, 0x40, 0x90, 0xa0, 0xb0, 0xa0, 0xd0];
+        private static readonly double[] FilterStep = [1, RcStep(220e-9), RcStep(47e-9), RcStep(267e-9)];
         private readonly byte[] rom, ram = new byte[0x400];
         private readonly Ay8910 ay1 = new(SoundCrystal / Divider), ay2 = new(SoundCrystal / Divider);
+        private readonly double[] filtered1 = new double[3], filtered2 = new double[3];
         private readonly Z80 cpu;
+        private int filterBits1, filterBits2;
         private byte command;
         private long clockBase;
         private bool muted;
@@ -49,10 +53,27 @@ internal sealed partial class TimePilotBoard
         public short Sample(long mainClock)
         {
             RunUntil(mainClock);
-            int level = ay1.Sample() + ay2.Sample();
+            int level = FilteredSample(ay1, filterBits1, filtered1) + FilteredSample(ay2, filterBits2, filtered2);
             bias += (level - bias) * 0.003;
             return muted ? (short)0 : (short)Math.Clamp((level - bias) * 0.60, short.MinValue, short.MaxValue);
         }
+
+        private static int FilteredSample(Ay8910 chip, int filterBits, double[] filtered)
+        {
+            Span<int> channels = stackalloc int[3];
+            chip.SampleChannels(channels);
+            int level = 0;
+            for (int channel = 0; channel < channels.Length; channel++)
+            {
+                double coefficient = FilterStep[(filterBits >> (2 * channel)) & 3];
+                filtered[channel] += (channels[channel] - filtered[channel]) * coefficient;
+                level += (int)filtered[channel];
+            }
+            return level;
+        }
+
+        private static double RcStep(double capacitance) =>
+            1 - Math.Exp(-1 / (SampleRate * (1000.0 * 5100 / 6100) * capacitance));
 
         private void RunUntil(long mainClock)
         {
@@ -80,8 +101,8 @@ internal sealed partial class TimePilotBoard
                 case 6: ay2.Write(value); break;
                 case 7: ay2.Select(value); break;
                 case >= 8:
-                    ay1.Filter(address >> 6);
-                    ay2.Filter(address);
+                    filterBits1 = (address >> 6) & 63;
+                    filterBits2 = address & 63;
                     break;
             }
         }

@@ -1,3 +1,5 @@
+using Arcade.Sound;
+
 namespace Arcade.KungFuMaster;
 
 internal sealed class IremSound

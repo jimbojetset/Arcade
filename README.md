@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for 34 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809 and 6808 CPU cores.
+Arcade is a desktop emulator for 35 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809 and 6808 CPU cores.
 
 ## Getting started
 
@@ -64,6 +64,7 @@ To add a game to the menu, put its definition in release order in `Cabinet.Games
 - [Arkanoid](ROMs/arkanoid/README.md)
 - [Bubble Bobble](ROMs/bublbobl/README.md)
 - [Rampage](ROMs/rampage/README.md)
+- [Rolling Thunder](ROMs/rthunder/README.md)
 
 Menu artwork uses arcade marquee scans and gameplay captures. [Arcade Database](https://adb.arcadeitalia.net/) · [Taito Space Invaders marquee reference](https://arcadewow.co.uk/products/space-invaders-arcade-machine-for-sale)
 

@@ -1,3 +1,5 @@
+using Arcade.Sound;
+
 namespace Arcade.BubbleBobble;
 
 internal sealed partial class BubbleBobbleBoard

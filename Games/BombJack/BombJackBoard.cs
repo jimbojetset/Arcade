@@ -1,4 +1,5 @@
 using Arcade.CPU;
+using Arcade.Sound;
 
 namespace Arcade.BombJack;
 
@@ -284,7 +285,8 @@ internal sealed partial class BombJackBoard : IGameBoard, IZ80Bus
         public byte ReadPort(ushort port)
         {
             int chip = ChipIndex(port);
-            return chip >= 0 && (port & 1) == 1 ? chips[chip].Read() : (byte)0xff;
+            return chip >= 0 && (port & 1) == 1 && chips[chip].Selected < 14
+                ? chips[chip].Read(0xff, 0xff) : (byte)0xff;
         }
 
         public void WritePort(ushort port, byte value)
