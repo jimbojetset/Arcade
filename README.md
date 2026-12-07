@@ -1,10 +1,10 @@
 # Arcade
 
-Arcade is a desktop emulator for 35 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809 and 6808 CPU cores.
+Arcade is a desktop emulator for 36 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809, 6808 and 68000 CPU cores.
 
 ## Getting started
 
-1. Install the .NET 10 SDK and SDL 3.4 or later. On macOS with Homebrew, run `brew install sdl3`. [SDL 3 Homebrew formula](https://formulae.brew.sh/formula/sdl3)
+1. Install the .NET 10 SDK, SDL 3.4 or later, and a C++20 compiler for the 68000 core. On macOS with Homebrew, run `brew install sdl3`. [SDL 3 Homebrew formula](https://formulae.brew.sh/formula/sdl3)
 2. Place your ROM files in the matching game folder under `ROMs/`. The linked game guides list the supported release, filenames, and ZIP name.
 3. From the Arcade project folder, run `dotnet run` to open the cabinet menu.
 
@@ -64,6 +64,7 @@ To add a game to the menu, set its `ReleaseYear`, put its definition in release 
 - [Arkanoid](ROMs/arkanoid/README.md)
 - [Bubble Bobble](ROMs/bublbobl/README.md)
 - [Rampage](ROMs/rampage/README.md)
+- [Out Run](ROMs/outrun/README.md)
 - [Rolling Thunder](ROMs/rthunder/README.md)
 
 Menu artwork uses arcade marquee scans and gameplay captures. [Arcade Database](https://adb.arcadeitalia.net/) · [Taito Space Invaders marquee reference](https://arcadewow.co.uk/products/space-invaders-arcade-machine-for-sale)

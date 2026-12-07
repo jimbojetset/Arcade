@@ -549,7 +549,7 @@ internal static class ArcadeChecks
     {
         string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "missile", "mooncrst", "bzone", "falconz", "defender",
             "scramble", "astdelux", "centiped", "frogger", "dkong", "galaga", "tempest", "zaxxon", "mspacman", "robotron", "mpatrol", "dkongjr", "timeplt", "starwars",
-            "trackfld", "bombjack", "kchamp", "1942", "kungfum", "yiear", "commando", "arkanoid", "bublbobl", "rampage", "rthunder"];
+            "trackfld", "bombjack", "kchamp", "1942", "kungfum", "yiear", "commando", "arkanoid", "bublbobl", "rampage", "outrun", "rthunder"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         var years = Cabinet.Games.Select(game => game.ReleaseYear);
         Check(years.SequenceEqual(years.Order()), "menu banner years follow release order");
@@ -778,6 +778,15 @@ internal static class ArcadeChecks
         Check(bus.ReadMemory(0x4000) == 0x20, "Phoenix video pages retain separate RAM");
     }
 
+    private static void WireOutRunProgram(byte[] sockets, int start, ReadOnlySpan<byte> program)
+    {
+        for (int i = 0; i < program.Length; i++)
+        {
+            int address = start + i;
+            sockets[(address >> 1) + (address & 1) * 0x10000] = program[i];
+        }
+    }
+
     private static void DrawTile(GameDefinition game)
     {
         var roms = Regions(game);
@@ -989,6 +998,25 @@ internal static class ArcadeChecks
                 roms["proms"][0x142] = 1;
                 roms["proms"][0x31] = 0x3e;
                 break;
+            case "outrun":
+                WireOutRunProgram(roms["maincpu"], 0, [0, 6, 0x7f, 0xf0, 0, 0, 1, 0]);
+                WireOutRunProgram(roms["maincpu"], 0x100,
+                [
+                    0x13, 0xfc, 0, 0x02, 0, 0xff, 0xff, 0xe1,
+                    0x13, 0xfc, 0, 0x12, 0, 0xff, 0xff, 0xeb,
+                    0x13, 0xfc, 0, 0x14, 0, 0xff, 0xff, 0xf3,
+                    0x13, 0xfc, 0, 0x90, 0, 0x14, 0, 0x07,
+                    0x13, 0xfc, 0, 0x20, 0, 0x14, 0, 0x05,
+                    0x33, 0xfc, 0x10, 0x0f, 0, 0x12, 0x08, 0x40,
+                    0x30, 0x39, 0, 0x14, 0, 0x10,
+                    0x13, 0xc0, 0, 6, 0x04, 0x6f,
+                    0x13, 0xfc, 0, 5, 0, 6, 0x04, 0x6e,
+                    0x13, 0xfc, 0, 0x20, 0, 6, 0x05, 0x85,
+                    0x60, 0xfe
+                ]);
+                WireOutRunProgram(roms["subcpu"], 0, [0, 6, 0x7f, 0xf0, 0, 0, 1, 0]);
+                WireOutRunProgram(roms["subcpu"], 0x100, [0x60, 0xfe]);
+                break;
             case "rthunder":
                 new byte[] { 0x86, 1, 0xb7, 0x01, 0x84, 0x20, 0xfe }.CopyTo(roms["maincpu"], 0x8000);
                 new byte[] { 0x86, 0x58, 0xb7, 0x04, 0x01, 0x97, 0x01, 0x20, 0xfe }.CopyTo(roms["subcpu"], 0x8000);
@@ -1011,6 +1039,7 @@ internal static class ArcadeChecks
             default: throw new InvalidOperationException($"Missing fixture for {game.Id}");
         }
         IGameBoard board = game.Boot(roms);
+        using var disposable = board as IDisposable;
         board.RunFrame(Controls.Coin | Controls.Start1 | Controls.Fire);
         Check(board.Pixels.Length == game.Width * game.Height, $"{game.Id} framebuffer dimensions");
         Check(board.Pixels[x] == expectedPixel, $"{game.Id} CPU-to-video write, got {board.Pixels[x]:X8}");
@@ -1023,6 +1052,19 @@ internal static class ArcadeChecks
             ((IZ80Bus)board).WriteMemory(0xd001, 1);
             board.RunFrame(Controls.None);
             Check(board.Pixels[^(x + 1)] == expectedPixel, "Moon Patrol flips the score panel within the visible raster");
+        }
+
+        if (game.Id == "outrun")
+        {
+            var scores = board.HighScores!;
+            byte[] saved = scores.ReadHighScores().ToArray();
+            Check(saved.Length == 0x118 && saved[1] == 0xa7, "Out Run's 68000 reads the coin and start pins");
+            saved[2] = 0x99;
+            var restored = game.Boot(roms);
+            using var restoredCpu = (IDisposable)restored;
+            Check(restored.HighScores!.TryRestoreHighScores(saved), "Out Run accepts a saved score table");
+            restored.RunFrame(Controls.None);
+            Check(restored.HighScores.ReadHighScores()[2] == 0x99, "Out Run restores the table after ROM initialization");
         }
 
         if (game.Id == "rthunder")

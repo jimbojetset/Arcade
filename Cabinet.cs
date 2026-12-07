@@ -154,6 +154,7 @@ internal static class Cabinet
         Arkanoid.ArkanoidBoard.Game,
         BubbleBobble.BubbleBobbleBoard.Game,
         Rampage.RampageBoard.Game,
+        OutRun.OutRunBoard.Game,
         RollingThunder.RollingThunderBoard.Game
     ];
 
@@ -279,7 +280,9 @@ internal static class Cabinet
         void StartBoard(GameDefinition game, IReadOnlyDictionary<string, byte[]> regions)
         {
             highScores?.Flush();
-            board = game.Boot(regions);
+            IGameBoard next = game.Boot(regions);
+            (board as IDisposable)?.Dispose();
+            board = next;
             board.SetDips(dipSettings);
             highScores = board.HighScores is { } scores ? new HighScoreSave(game, scores) : null;
             paused = false;
@@ -350,6 +353,7 @@ internal static class Cabinet
             {
                 highScores?.Flush();
                 highScores = null;
+                (board as IDisposable)?.Dispose();
                 board = null;
                 gameRoms = null;
                 runningGame = null;
@@ -434,6 +438,7 @@ internal static class Cabinet
                 Thread.Sleep(TimeSpan.FromSeconds(nextFrame - now));
         }
         highScores?.Flush();
+        (board as IDisposable)?.Dispose();
     }
 
     private static string DefaultRomRoot()

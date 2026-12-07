@@ -1,3 +1,5 @@
+using Arcade.Sound;
+
 namespace Arcade.RollingThunder;
 
 internal sealed partial class RollingThunderBoard
