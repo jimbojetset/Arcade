@@ -29,7 +29,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     private nint joystick, gamepad;
     private int joystickAxes, joystickButtons;
     private bool joystickHasHat, pauseChord;
-    private bool screenshotChord;
+    private bool screenshotChord, relativeMouse;
     private uint controlKeyPresses;
     private readonly TrackField.RunButtons trackRunButtons = new();
     private bool captureTrackRunKeys;
@@ -155,6 +155,13 @@ internal sealed unsafe partial class Sdl : IDisposable
 
     public MouseInput GetMouseInput(GameDefinition? game)
     {
+        bool useRelativeMouse = game?.RelativeMouse == true;
+        if (relativeMouse != useRelativeMouse)
+        {
+            _ = SDL_SetWindowRelativeMouseMode(window, useRelativeMouse);
+            relativeMouse = useRelativeMouse;
+        }
+
         _ = SDL_GetRelativeMouseState(out float dx, out float dy);
         if (game?.UsesMouse != true || SDL_GetMouseFocus() != window ||
             !SDL_GetWindowSize(window, out int width, out int height) || width <= 0 || height <= 0)
@@ -167,7 +174,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         float viewportHeight = viewportWidth / aspect;
         x = (x - (width - viewportWidth) / 2) / viewportWidth;
         y = (y - (height - viewportHeight) / 2) / viewportHeight;
-        return new(x, y, dx, dy, dx != 0 || dy != 0, (buttons & 1) != 0, (buttons & 4) != 0);
+        return new(x, y, dx, dy, dx != 0 || dy != 0, (buttons & 1) != 0, (buttons & 4) != 0, (buttons & 2) != 0);
     }
 
     public uint Keys()
@@ -739,6 +746,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_ShowCursor();
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_HideCursor();
     [DllImport(Library)] private static extern uint SDL_GetMouseState(out float x, out float y);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_SetWindowRelativeMouseMode(nint window, [MarshalAs(UnmanagedType.I1)] bool enabled);
     [DllImport(Library)] private static extern uint SDL_GetRelativeMouseState(out float x, out float y);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_GetWindowSize(nint window, out int width, out int height);
     [DllImport(Library)] private static extern uint* SDL_GetJoysticks(out int count);

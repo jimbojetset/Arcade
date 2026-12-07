@@ -17,6 +17,7 @@ internal static class ArcadeChecks
         DipSwitchWiring();
         AtariVectorBoardWiring();
         AtariEaromAndInputs();
+        MissileCommandPixelBus();
         BattlezoneInputPolling();
         TrackFieldRunKeyOrder();
         BattlezoneSoundBoard();
@@ -429,6 +430,33 @@ internal static class ArcadeChecks
         Check(bus.ReadMemory(0xb001) == 2, "Defender resets after the armed watchdog expires");
     }
 
+    private static void MissileCommandPixelBus()
+    {
+        var game = Game("missile");
+        var roms = Regions(game);
+        new byte[]
+        {
+            0xa2, 0, 0xa9, 0, 0x85, 0x20, 0xa9, 0xe0, 0x85, 0x21,
+            0xa9, 0xe0, 0x81, 0x20, 0xa1, 0x20, 0x85, 0x23, 0x4c, 18, 0x50
+        }.CopyTo(roms["maincpu"], 0x5000);
+        roms["maincpu"][0x7ffd] = 0x50;
+        roms["proms"][0x10] = 0xee;
+        roms["proms"][0x18] = 0xfe;
+        var board = game.Boot(roms);
+        board.SetDips(0x7522);
+        board.RunFrame(Controls.Coin | Controls.Start1 | Controls.Fire2);
+        var bus = AtariBus(board);
+        Check(bus.ReadByte(0x3800) == 0x11 && bus.ReadByte(0x200) == 1 && bus.ReadByte(0x23) == 0xff,
+            "Missile Command routes indexed-indirect pixel cycles to all three video planes");
+        Check(bus.ReadByte(0x4008) == 0x75 && bus.ReadByte(0x4a00) == 0x22,
+            "Missile Command reads both DIP banks");
+        Check(bus.ReadByte(0x4800) == 0xcd && (bus.ReadByte(0x4900) & 7) == 5,
+            "Missile Command reads the coin, start and middle fire switches");
+        bus.WriteByte(0x4800, 0x41);
+        board.RunFrame(Controls.None, default, new MouseInput(0, 0, 20, -20, true, false, false));
+        Check(bus.ReadByte(0x4800) == 0xcc, "Missile Command reads the mouse through the four-bit trackball counters");
+    }
+
     private static void TwinStickBoards()
     {
         var robotronGame = Game("robotron");
@@ -489,8 +517,8 @@ internal static class ArcadeChecks
 
     private static void MenuNavigation()
     {
-        string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "mooncrst", "bzone", "falconz", "defender",
-            "scramble", "astdelux", "centiped", "frogger", "dkong", "galaga", "tempest", "zaxxon", "mspacman", "robotron", "mpatrol", "dkongjr", "starwars",
+        string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "missile", "mooncrst", "bzone", "falconz", "defender",
+            "scramble", "astdelux", "centiped", "frogger", "dkong", "galaga", "tempest", "zaxxon", "mspacman", "robotron", "mpatrol", "dkongjr", "timeplt", "starwars",
             "trackfld", "bombjack", "kchamp", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         var menu = new MenuCarousel(Cabinet.Games.Length, 0);
@@ -915,6 +943,19 @@ internal static class ArcadeChecks
                 roms["tiles"][8] = 0x80;
                 roms["proms"][129] = 15;
                 roms["soundcpu"][0] = 0x76;
+                break;
+            case "missile":
+                new byte[] { 0xa9, 0xf7, 0x8d, 4, 0x4b, 0xa9, 0x10, 0x8d, 0x40, 6, 0x4c, 10, 0x50 }
+                    .CopyTo(roms["maincpu"], 0x5000);
+                roms["maincpu"][0x7ffd] = 0x50;
+                break;
+            case "timeplt":
+                new byte[] { 0x3e, 1, 0x32, 2, 0xc3, 0x32, 8, 0xc3, 0x32, 0x40, 0xa4, 0x76 }
+                    .CopyTo(roms["maincpu"], 0);
+                roms["soundcpu"][0] = 0x76;
+                roms["tiles"][16] = 8;
+                roms["proms"][0x142] = 1;
+                roms["proms"][0x31] = 0x3e;
                 break;
             default: throw new InvalidOperationException($"Missing fixture for {game.Id}");
         }

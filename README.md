@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for 31 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809 and 6808 CPU cores.
+Arcade is a desktop emulator for 33 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809 and 6808 CPU cores.
 
 ## Getting started
 
@@ -35,6 +35,7 @@ To add a game to the menu, put its definition in release order in `Cabinet.Games
 - [Galaxian](ROMs/galaxian/README.md)
 - [Asteroids](ROMs/asteroid/README.md)
 - [Pac-Man](ROMs/pacman/README.md)
+- [Missile Command](ROMs/missile/README.md)
 - [Moon Cresta](ROMs/mooncrst/README.md)
 - [Battlezone](ROMs/bzone/README.md)
 - [Phoenix](ROMs/falconz/README.md)
@@ -51,6 +52,7 @@ To add a game to the menu, put its definition in release order in `Cabinet.Games
 - [Robotron: 2084](ROMs/robotron/README.md)
 - [Moon Patrol](ROMs/mpatrol/README.md)
 - [Donkey Kong Jr.](ROMs/dkongjr/README.md)
+- [Time Pilot](ROMs/timeplt/README.md)
 - [Star Wars](ROMs/starwars/README.md)
 - [Track & Field](ROMs/trackfld/README.md)
 - [Bomb Jack](ROMs/bombjack/README.md)
@@ -98,6 +100,8 @@ In Lunar Lander, use Left and Right to rotate, Up or Z to thrust, X to abort, an
 Robotron: 2084 and Karate Champ use both gamepad sticks. On a keyboard, the arrow keys act as the left stick and WASD acts as the right stick. In Robotron, the left stick moves and the right stick fires. In Karate Champ, combine both sticks to perform moves.
 
 Bubble Bobble and Rampage also take player-two input on **WASD** and **F/G**. In Rampage, player three uses **IJKL** and **U/O**. In Rampage, Player 1 punches with Z and jumps with X. After inserting a coin, press 1 or X to start as George. Other players join with their jump button. [Defender controls and ROM setup](ROMs/defender/README.md)
+
+In Missile Command, use the mouse or joystick to aim and **Z/X/C** to fire from the left, centre, and right batteries. The left, middle, and right mouse buttons also fire the matching batteries. In Time Pilot, steer with the joystick or arrow keys and fire with **Z**.
 
 In Centipede, the mouse acts as the trackball and left click or **Z** fires. In Star Wars, move the mouse to aim with inverted Y. Click either mouse button or press **Z** to fire, and use **X/C** or **1/2** for the thumb buttons. In Track & Field, **Z** is Left, **C** is Right, and **X** is Set. Alternate **Z/C** to run and press **X** to jump or throw. [Track & Field multiplayer controls](ROMs/trackfld/README.md)
 

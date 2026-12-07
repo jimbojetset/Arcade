@@ -64,7 +64,7 @@ internal readonly record struct StickInput(short X, short Y)
     }
 }
 
-internal readonly record struct MouseInput(float X, float Y, float DeltaX, float DeltaY, bool Moved, bool Left, bool Right);
+internal readonly record struct MouseInput(float X, float Y, float DeltaX, float DeltaY, bool Moved, bool Left, bool Right, bool Middle = false);
 
 internal interface IGameBoard
 {
@@ -101,6 +101,7 @@ internal sealed record GameDefinition(
     public float? DisplayAspect { get; init; }
     public bool VectorDisplay { get; init; }
     public bool UsesMouse { get; init; }
+    public bool RelativeMouse { get; init; }
     public bool UsesTwinSticks { get; init; }
     public ControlIcons RecommendedControls { get; init; } = ControlIcons.Joystick | ControlIcons.Button;
     public float DisplayScale { get; init; } = 1;
@@ -124,6 +125,7 @@ internal static class Cabinet
         Galaxian.GalaxianBoard.Game,
         Asteroids.AsteroidsBoard.Game,
         PacMan.PacManBoard.Game,
+        MissileCommand.MissileCommandBoard.Game,
         MoonCresta.MoonCrestaBoard.Game,
         Battlezone.BattlezoneBoard.Game,
         Phoenix.PhoenixBoard.Game,
@@ -140,6 +142,7 @@ internal static class Cabinet
         Robotron.RobotronBoard.Game,
         MoonPatrol.MoonPatrolBoard.Game,
         DonkeyKongJr.DonkeyKongJrBoard.Game,
+        TimePilot.TimePilotBoard.Game,
         StarWars.StarWarsBoard.Game,
         TrackField.TrackFieldBoard.Game,
         BombJack.BombJackBoard.Game,
