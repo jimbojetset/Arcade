@@ -549,7 +549,7 @@ internal static class ArcadeChecks
     {
         string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "missile", "mooncrst", "bzone", "falconz", "defender",
             "scramble", "astdelux", "centiped", "frogger", "dkong", "galaga", "tempest", "zaxxon", "mspacman", "robotron", "mpatrol", "dkongjr", "timeplt", "starwars",
-            "trackfld", "bombjack", "kchamp", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
+            "trackfld", "bombjack", "kchamp", "1942", "kungfum", "yiear", "commando", "arkanoid", "bublbobl", "rampage"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         var menu = new MenuCarousel(Cabinet.Games.Length, 0);
         Check(menu.Selected == 0 && menu.GameAt(-2) == order.Length - 2 && menu.GameAt(2) == 2 &&
@@ -987,6 +987,12 @@ internal static class ArcadeChecks
                 roms["proms"][0x142] = 1;
                 roms["proms"][0x31] = 0x3e;
                 break;
+            case "yiear":
+                new byte[] { 0x86, 1, 0xb7, 0x58, 0x81, 0x20, 0xfe }.CopyTo(roms["maincpu"], 0x8000);
+                roms["maincpu"][0xfffe] = 0x80;
+                roms["tiles"][16] = 8;
+                roms["proms"][24] = 7;
+                break;
             default: throw new InvalidOperationException($"Missing fixture for {game.Id}");
         }
         IGameBoard board = game.Boot(roms);
@@ -1002,6 +1008,19 @@ internal static class ArcadeChecks
             ((IZ80Bus)board).WriteMemory(0xd001, 1);
             board.RunFrame(Controls.None);
             Check(board.Pixels[^(x + 1)] == expectedPixel, "Moon Patrol flips the score panel within the visible raster");
+        }
+
+        if (game.Id == "yiear")
+        {
+            var bus = (IMc6809Bus)board;
+            Check(bus.ReadMemory(0x4e00) == 0xf6 && bus.ReadMemory(0x4e01) == 0xef && bus.ReadMemory(0x4e02) == 0xef,
+                "Yie Ar Kung-Fu coin, start and shared kick inputs are active low");
+            board.SetDips(0xfd79f8);
+            Check(bus.ReadMemory(0x4e03) == 0xf8 && bus.ReadMemory(0x4c00) == 0x79 && bus.ReadMemory(0x4d00) == 0xfd,
+                "Yie Ar Kung-Fu reads all three DIP banks");
+            board.RunFrame(Controls.Fire2 | Controls.Player2Left | Controls.Player2Fire);
+            Check(bus.ReadMemory(0x4e01) == 0xdf && bus.ReadMemory(0x4e02) == 0xee,
+                "Yie Ar Kung-Fu separates punch and second-player controls in upright dual mode");
         }
 
         if (game.Id == "trackfld")

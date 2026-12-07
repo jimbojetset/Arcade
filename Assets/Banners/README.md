@@ -68,3 +68,7 @@ captured from Arcade.
 - [Centipede upright marquee](https://www.phoenixarcade.com/products/centipede/centipede-usa-marquee)
 - [Atari Star Wars upright marquee](https://www.arcadeshop.com/i/814/star-wars-marquee-overlay.htm)
 - [Track & Field Centuri marquee](https://www.centuri.net/tracknfield.htm)
+
+## Yie Ar Kung-Fu
+
+The square carousel banner pairs [Konami’s cabinet marquee](https://adb.arcadeitalia.net/media/mame/machines/yiear/marquee) with a first-stage fight captured in Arcade from the version I ROMs.

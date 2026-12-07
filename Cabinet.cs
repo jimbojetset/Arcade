@@ -149,6 +149,7 @@ internal static class Cabinet
         KarateChamp.KarateChampBoard.Game,
         Capcom1942.Board1942.Game,
         KungFuMaster.KungFuMasterBoard.Game,
+        YieArKungFu.YieArKungFuBoard.Game,
         Commando.CommandoBoard.Game,
         Arkanoid.ArkanoidBoard.Game,
         BubbleBobble.BubbleBobbleBoard.Game,
