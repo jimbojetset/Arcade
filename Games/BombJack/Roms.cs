@@ -2,7 +2,7 @@ namespace Arcade.BombJack;
 
 internal sealed partial class BombJackBoard
 {
-    public static readonly GameDefinition Game = new("bombjack", "Bomb Jack", "Tehkan, set 1",
+    public static readonly GameDefinition Game = new("bombjack", "Bomb Jack", 1984, "Tehkan, set 1",
         256, 224, 90, 6_000_000.0 / (384 * 264),
         [
             new("09_j01b.bin", 0x2000, "51dd6a2688b42e9f28f0882bd76f75be7ec3222a", "maincpu", 0x0000),

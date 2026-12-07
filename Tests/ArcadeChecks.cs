@@ -551,6 +551,8 @@ internal static class ArcadeChecks
             "scramble", "astdelux", "centiped", "frogger", "dkong", "galaga", "tempest", "zaxxon", "mspacman", "robotron", "mpatrol", "dkongjr", "timeplt", "starwars",
             "trackfld", "bombjack", "kchamp", "1942", "kungfum", "yiear", "commando", "arkanoid", "bublbobl", "rampage", "rthunder"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
+        var years = Cabinet.Games.Select(game => game.ReleaseYear);
+        Check(years.SequenceEqual(years.Order()), "menu banner years follow release order");
         var menu = new MenuCarousel(Cabinet.Games.Length, 0);
         Check(menu.Selected == 0 && menu.GameAt(-2) == order.Length - 2 && menu.GameAt(2) == 2 &&
             MenuCarousel.VisibleCount == 5, "menu opens on the first game with two neighbours on each side");

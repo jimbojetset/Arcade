@@ -2,7 +2,7 @@ namespace Arcade.Commando;
 
 internal sealed partial class CommandoBoard
 {
-    public static readonly GameDefinition Game = new("commando", "Commando", "Capcom World",
+    public static readonly GameDefinition Game = new("commando", "Commando", 1985, "Capcom World",
         256, 224, 270, 6_000_000.0 / (384 * 262),
         [
             new("cm04.9m", 0x8000, "e154478d8f1b635355bd777370acabe49cb9d309", "maincpu", 0x0000),

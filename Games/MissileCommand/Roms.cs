@@ -13,7 +13,7 @@ internal sealed partial class MissileCommandBoard
         new("035826-01.l6", 0x20, "2beebf7855e29849ada1823eae031fc98220bc43", "proms", 0, AlternateName: "035826.01"),
     ];
 
-    private static readonly GameDefinition RevisionTwo = new("missile", "Missile Command", "Atari revision 2",
+    private static readonly GameDefinition RevisionTwo = new("missile", "Missile Command", 1980, "Atari revision 2",
         Width, Height, 0, (double)PixelClock / FrameClocks,
         [
             ..RevisionThree[..2],

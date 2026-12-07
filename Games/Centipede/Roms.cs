@@ -2,7 +2,7 @@ namespace Arcade.Centipede;
 
 internal sealed partial class CentipedeBoard
 {
-    public static readonly GameDefinition Game = new("centiped", "Centipede", "Atari revision 4",
+    public static readonly GameDefinition Game = new("centiped", "Centipede", 1981, "Atari revision 4",
         Width, Height, 270, 60,
         [
             new("136001-407.d1", 0x800, "d0b2f0461cfa35842045d40ffb65e777703b773e", "maincpu", 0x2000),

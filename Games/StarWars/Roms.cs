@@ -2,7 +2,7 @@ namespace Arcade.StarWars;
 
 internal sealed partial class StarWarsBoard
 {
-    public static readonly GameDefinition Game = new("starwars", "Star Wars", "Atari revision 2",
+    public static readonly GameDefinition Game = new("starwars", "Star Wars", 1983, "Atari revision 2",
         Width, Height, 0, 60,
         [
             new("136021-105.1l", 0x100, "184231c7baef598294860a7d2b8a23798c5c7da6", "136021-105.1l", 0x0, AlternateName: "136021-109.4b"),

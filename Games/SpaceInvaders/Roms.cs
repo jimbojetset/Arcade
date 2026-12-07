@@ -2,7 +2,7 @@ namespace Arcade.SpaceInvaders;
 
 internal sealed partial class SpaceInvadersBoard
 {
-    public static readonly GameDefinition Game = new("invaders", "Space Invaders", "Taito / Midway",
+    public static readonly GameDefinition Game = new("invaders", "Space Invaders", 1978, "Taito / Midway",
         Width, Height, 270, (double)CpuClock / FrameClocks,
         [
             new("invaders.h", 0x0800, "ff6200af4c9110d8181249cbcef1a8a40fa40b7f", "maincpu", 0x0000),

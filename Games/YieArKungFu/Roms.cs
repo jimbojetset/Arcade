@@ -10,7 +10,7 @@ internal sealed partial class YieArKungFuBoard
         (0x0b, "1 Coin / 5 Credits"), (0x0a, "1 Coin / 6 Credits"), (0x09, "1 Coin / 7 Credits"), (0, "Free Play")
     ];
 
-    public static readonly GameDefinition Game = new("yiear", "Yie Ar Kung-Fu", "Konami version I",
+    public static readonly GameDefinition Game = new("yiear", "Yie Ar Kung-Fu", 1985, "Konami version I",
         Width, Height, 0, (double)MainClock / FrameClocks,
         [
             new("407_i08.10d", 0x4000, "1b192130b5cd879ab686a21aa2b518c90edd89aa", "maincpu", 0x8000),

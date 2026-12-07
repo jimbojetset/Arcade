@@ -26,9 +26,9 @@ dotnet run -- -G "Donkey Kong"
 
 ## Games
 
-The menu scrolls through the games in original arcade release order. Five square banners sit along the bottom of the window, and the highlighted centre banner shows which game will launch. White icons above each banner show the recommended controls. The list wraps at either end. The menu stretches `Assets/Banners/background.png` to fill the window.
+The menu scrolls through the games in original arcade release order. Five square banners sit along the bottom of the window, and the highlighted centre banner shows which game will launch. White icons above each banner show the recommended controls. The arcade release year appears below it. The list wraps at either end. The menu stretches `Assets/Banners/background.png` to fill the window.
 
-To add a game to the menu, put its definition in release order in `Cabinet.Games` and add a square `Assets/Banners/<game-id>.png` with the marquee above a gameplay screenshot. Set `RecommendedControls` when a game uses a different setup from joystick and buttons.
+To add a game to the menu, set its `ReleaseYear`, put its definition in release order in `Cabinet.Games` and add a square `Assets/Banners/<game-id>.png` with the marquee above a gameplay screenshot. Set `RecommendedControls` when a game uses a different setup from joystick and buttons.
 
 - [Space Invaders](ROMs/invaders/README.md)
 - [Lunar Lander](ROMs/llander/README.md)

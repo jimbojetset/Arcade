@@ -2,7 +2,7 @@ namespace Arcade.Defender;
 
 internal sealed partial class DefenderBoard
 {
-    public static readonly GameDefinition Game = new("defender", "Defender", "Williams Red Label (arcade)",
+    public static readonly GameDefinition Game = new("defender", "Defender", 1980, "Williams Red Label (arcade)",
         Width, Height, 0, (double)MainClock / FrameClocks,
         [
             new("defend.1", 0x0800, "a57f5278ffe44248fc73f9925d107f4024ad981a", "maincpu", 0x0000),

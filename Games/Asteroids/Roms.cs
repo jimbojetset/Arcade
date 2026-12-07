@@ -2,7 +2,7 @@ namespace Arcade.Asteroids;
 
 internal sealed partial class AsteroidsBoard
 {
-    public static readonly GameDefinition Game = new("asteroid", "Asteroids", "Atari revision 4",
+    public static readonly GameDefinition Game = new("asteroid", "Asteroids", 1979, "Atari revision 4",
         Width, Height, 0, (double)CpuClock / FrameClocks,
         [
             new("035145-04e.ef2", 0x0800, "5369dcfe01c0b9e48b15a96a0de8d23ee8ef9145", "maincpu", 0x6800),

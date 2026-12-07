@@ -2,7 +2,7 @@ namespace Arcade.MoonCresta;
 
 internal sealed partial class MoonCrestaBoard
 {
-    public static readonly GameDefinition Game = new("mooncrst", "Moon Cresta", "Nichibutsu",
+    public static readonly GameDefinition Game = new("mooncrst", "Moon Cresta", 1980, "Nichibutsu",
         256, 224, 90, 3_072_000.0 / (192 * 264),
         [
             new("mc1", 0x0800, "a93ee403cfd7887538ad12d33f6dd6c71bea2a32", "maincpu", 0x0000),

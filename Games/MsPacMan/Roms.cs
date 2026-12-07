@@ -2,7 +2,7 @@ namespace Arcade.MsPacMan;
 
 internal sealed partial class MsPacManBoard
 {
-    public static readonly GameDefinition Game = new("mspacman", "Ms. Pac-Man", "Midway",
+    public static readonly GameDefinition Game = new("mspacman", "Ms. Pac-Man", 1982, "Midway",
         288, 224, 90, 60.6060606,
         [
             new("pacman.6e", 0x1000, "e87e059c5be45753f7e9f33dff851f16d6751181", "maincpu", 0x0000),

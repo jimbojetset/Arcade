@@ -2,7 +2,7 @@ namespace Arcade.Arkanoid;
 
 internal sealed partial class ArkanoidBoard
 {
-    public static readonly GameDefinition Game = new("arkanoid", "Arkanoid", "Taito World, older",
+    public static readonly GameDefinition Game = new("arkanoid", "Arkanoid", 1986, "Taito World, older",
         256, 224, 90, 59.185606,
         [
             new("a75__01-1.ic17", 0x8000, "52cadd38b5f8e8856f007a9c602d6b508f30be65", "maincpu", 0x0000, AlternateName: "a75-01-1.ic17"),

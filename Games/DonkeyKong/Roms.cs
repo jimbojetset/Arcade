@@ -2,7 +2,7 @@ namespace Arcade.DonkeyKong;
 
 internal sealed partial class DonkeyKongBoard
 {
-    public static readonly GameDefinition Game = new("dkong", "Donkey Kong", "US set 1 (TKG-04)", 256, 224, 270, 60.6060606,
+    public static readonly GameDefinition Game = new("dkong", "Donkey Kong", 1981, "US set 1 (TKG-04)", 256, 224, 270, 60.6060606,
         [
             new("c_5et_g.bin", 0x1000, "d76ebecfea1af098d843ee7e578e480cd658ac1a", "maincpu", 0x0000),
             new("c_5ct_g.bin", 0x1000, "acb11a8fbdbb3ab46068385fe465f681e3c824bd", "maincpu", 0x1000),

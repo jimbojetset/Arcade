@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 
@@ -573,8 +574,15 @@ internal sealed unsafe partial class Sdl : IDisposable
         float iconSize = Math.Min(28, stride * 0.20f);
         float iconGap = iconSize * 0.24f;
         float iconRow = iconSize + iconGap;
-        float size = Math.Min(stride * 0.92f, bandHeight - Math.Min(38, bandHeight * 0.19f) - iconRow);
-        float y = height - (bandHeight + size - iconRow) / 2;
+        float yearScale = Math.Min(stride / 40, Math.Clamp(stride / 180, 1f, 1.5f));
+        float yearGap = Math.Min(8, stride * 0.04f);
+        float yearRow = yearGap + 8 * yearScale;
+        float statusScale = width >= 48 && height >= 60 ? Math.Min(1, bandHeight / 36) : 0;
+        float statusRow = statusScale * 20;
+        float footer = Math.Max(Math.Min(38, bandHeight * 0.19f), yearRow + statusRow);
+        float size = Math.Min(stride * 0.92f, bandHeight - iconRow - footer);
+        float y = height - (bandHeight + size - iconRow + yearRow + statusRow) / 2;
+        float yearY = y + size + yearGap;
         int count = Math.Min(games.Length, MenuCarousel.VisibleCount);
         for (int slot = -count / 2; slot < (count + 1) / 2; slot++)
         {
@@ -611,19 +619,24 @@ internal sealed unsafe partial class Sdl : IDisposable
                 if (!SDL_SetRenderDrawBlendMode(renderer, 0))
                     throw Error("SDL menu blend mode");
             }
+
+            string year = games[index].ReleaseYear.ToString(CultureInfo.InvariantCulture);
+            float yearX = x + (size - 8 * year.Length * yearScale) / 2;
+            Text(yearX + yearScale, yearY + yearScale, year, 0, yearScale, alpha: alpha);
+            Text(yearX, yearY, year, slot == 0 ? 0xffd477u : 0xd5deedu, yearScale, alpha: alpha);
         }
 
-        if (!status[menu.Selected].Ready && width >= 48 && height >= 60)
+        if (!status[menu.Selected].Ready && statusRow > 0)
         {
             string detail = message ?? status[menu.Selected].Detail;
-            int maxChars = (width - 24) / 8;
+            int maxChars = (int)((width - 24) / (8 * statusScale));
             if (detail.Length > maxChars)
                 detail = detail[..(maxChars - 3)] + "...";
-            int textWidth = 8 * detail.Length;
-            float x = (width - textWidth) / 2f;
-            float textY = Math.Min(y + size + 7, height - 15);
-            Fill(x - 6, textY - 3, textWidth + 12, 14, 0x10192c);
-            Text(x, textY, detail, 0xffd6bc);
+            float textWidth = 8 * detail.Length * statusScale;
+            float x = (width - textWidth) / 2;
+            float textY = y + size + yearRow + 6 * statusScale;
+            Fill(x - 6, textY - 3 * statusScale, textWidth + 12, 14 * statusScale, 0x10192c);
+            Text(x, textY, detail, 0xffd6bc, statusScale);
         }
 
         SDL_RenderPresent(renderer);

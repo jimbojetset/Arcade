@@ -2,7 +2,7 @@ namespace Arcade.KarateChamp;
 
 internal sealed partial class KarateChampBoard
 {
-    public static readonly GameDefinition Game = new("kchamp", "Karate Champ", "Data East USA (Single Player)",
+    public static readonly GameDefinition Game = new("kchamp", "Karate Champ", 1984, "Data East USA (Single Player)",
         Width, Height, 90, (double)MainClock / FrameClocks,
         [
             new("b014.bin", 0x2000, "0c584096825e1d3cc718e0bda1abb897a7f4d2df", "maincpu", 0x0000),

@@ -2,7 +2,7 @@ namespace Arcade.Capcom1942;
 
 internal sealed partial class Board1942
 {
-    public static readonly GameDefinition Game = new("1942", "1942", "Capcom Revision B", 256, 224, 270, 59.6374046,
+    public static readonly GameDefinition Game = new("1942", "1942", 1984, "Capcom Revision B", 256, 224, 270, 59.6374046,
         [
             new("srb-03.m3", 0x4000, "a089a9bc55fb7d6d0ac53f91b258396d5d62677a", "maincpu", 0x00000),
             new("srb-04.m4", 0x4000, "856fbb302c9a4ec7850a26ab23dab8467f79bba4", "maincpu", 0x04000),

@@ -2,7 +2,7 @@ namespace Arcade.Zaxxon;
 
 internal sealed partial class ZaxxonBoard
 {
-    public static readonly GameDefinition Game = new("zaxxon", "Zaxxon", "Sega, set 1, rev D",
+    public static readonly GameDefinition Game = new("zaxxon", "Zaxxon", 1982, "Sega, set 1, rev D",
         256, 224, 90, 59.999408,
         [
             new("zaxxon_rom3d.u27", 0x2000, "80ac53c554c84226b119cbe3cf3470bcdbcd5762", "maincpu", 0x0000, AlternateName: "zaxxon.3"),

@@ -2,7 +2,7 @@ namespace Arcade.BubbleBobble;
 
 internal sealed partial class BubbleBobbleBoard
 {
-    public static readonly GameDefinition Game = new("bublbobl", "Bubble Bobble", "Taito Japan, Ver 0.1",
+    public static readonly GameDefinition Game = new("bublbobl", "Bubble Bobble", 1986, "Taito Japan, Ver 0.1",
         256, 224, 0, 59.185606,
         [
             new("a78-06-1.51", 0x8000, "b0c4d49fd551f465d148c25c3e80b278835e2f0d", "maincpu", 0x0000),

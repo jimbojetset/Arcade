@@ -2,7 +2,7 @@ namespace Arcade.TrackField;
 
 internal sealed partial class TrackFieldBoard
 {
-    public static readonly GameDefinition Game = new("trackfld", "Track & Field", "Konami encrypted set",
+    public static readonly GameDefinition Game = new("trackfld", "Track & Field", 1983, "Konami encrypted set",
         Width, Height, 0, (double)MainClock / FrameClocks,
         [
             new("a01_e01.bin", 0x2000, "f7ddae2c5412a2849efd7f9629e92a5b0328e7cb", "maincpu", 0x6000),
@@ -31,7 +31,7 @@ internal sealed partial class TrackFieldBoard
         AlternateRomSet = CenturiSet()
     };
 
-    private static GameDefinition CenturiSet() => new("trackfld", "Track & Field", "Centuri unencrypted set",
+    private static GameDefinition CenturiSet() => new("trackfld", "Track & Field", 1983, "Centuri unencrypted set",
         Width, Height, 0, (double)MainClock / FrameClocks,
         [
             new("361_105.a7", 0x2000, "088bfb1979c55b232b19a3b75bf87a1915422ba4", "maincpu", 0x6000),

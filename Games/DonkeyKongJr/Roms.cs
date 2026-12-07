@@ -2,7 +2,7 @@ namespace Arcade.DonkeyKongJr;
 
 internal sealed partial class DonkeyKongJrBoard
 {
-    public static readonly GameDefinition Game = new("dkongjr", "Donkey Kong Jr.", "Nintendo US set F-2",
+    public static readonly GameDefinition Game = new("dkongjr", "Donkey Kong Jr.", 1982, "Nintendo US set F-2",
         256, 224, 270, 60.6060606,
         [
             new("djr1-c_5b_f-2.5b", 0x2000, "08baf84ae6f9b40a2c743fe1d8c158c74a40e95a", "maincpu", 0x0000, AlternateName: "dkj.5b"),

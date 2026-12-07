@@ -2,7 +2,7 @@ namespace Arcade.Scramble;
 
 internal sealed partial class ScrambleBoard
 {
-    public static readonly GameDefinition Game = new("scramble", "Scramble", "Konami", 256, 224, 90, 60.6060606,
+    public static readonly GameDefinition Game = new("scramble", "Scramble", 1981, "Konami", 256, 224, 90, 60.6060606,
         [
             new("s1.2d", 0x0800, "1dcb375987fe21e0483c27d485c405de53848d61", "maincpu", 0x0000),
             new("s2.2e", 0x0800, "240877576045fddcc9ff01d97dc78139454ac4f1", "maincpu", 0x0800),

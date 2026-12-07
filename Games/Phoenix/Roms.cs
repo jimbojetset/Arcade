@@ -2,7 +2,7 @@ namespace Arcade.Phoenix;
 
 internal sealed partial class PhoenixBoard
 {
-    public static readonly GameDefinition Game = new("falconz", "Phoenix", "Digimatic Falcon (Z80)",
+    public static readonly GameDefinition Game = new("falconz", "Phoenix", 1980, "Digimatic Falcon (Z80)",
         256, 208, 90, 5_500_000.0 / (352 * 256),
         [
             new("f45.bin", 0x0800, "222cbcfb3f95d09bb90148813541c2613d8b7e1c", "maincpu", 0x0000),

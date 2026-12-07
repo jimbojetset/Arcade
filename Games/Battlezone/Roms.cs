@@ -2,7 +2,7 @@ namespace Arcade.Battlezone;
 
 internal sealed partial class BattlezoneBoard
 {
-    public static readonly GameDefinition Game = new("bzone", "Battlezone", "Atari revision 2",
+    public static readonly GameDefinition Game = new("bzone", "Battlezone", 1980, "Atari revision 2",
         Width, Height, 0, (double)CpuClock / FrameClocks,
         [
             new("036414-02.e1", 0x800, "40e356ddc5c042bc1ce0b71f51e8b6de72daf1e4", "maincpu", 0x5000),

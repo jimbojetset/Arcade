@@ -94,7 +94,7 @@ internal enum ControlIcons
 }
 
 internal sealed record GameDefinition(
-    string Id, string Title, string Revision, int Width, int Height, int Rotation,
+    string Id, string Title, int ReleaseYear, string Revision, int Width, int Height, int Rotation,
     double FrameRate, RomChip[] Chips, Func<IReadOnlyDictionary<string, byte[]>, IGameBoard> Boot,
     string? Backdrop = null)
 {

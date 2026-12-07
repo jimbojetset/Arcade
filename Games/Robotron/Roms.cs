@@ -2,7 +2,7 @@ namespace Arcade.Robotron;
 
 internal sealed partial class RobotronBoard
 {
-    public static readonly GameDefinition Game = new("robotron", "Robotron: 2084", "Williams Blue Label (Release 5)",
+    public static readonly GameDefinition Game = new("robotron", "Robotron: 2084", 1982, "Williams Blue Label (Release 5)",
         Width, Height, 0, (double)MainClock / FrameClocks,
         [
             new("robotron.sb1", 0x1000, "f6d60e26c209c1df2cc01ac07ad5559daa1b7118", "maincpu", 0x0000, AlternateName: "2084_rom_1b_3005-13.e4"),

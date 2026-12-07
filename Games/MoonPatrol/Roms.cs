@@ -23,7 +23,7 @@ internal sealed partial class MoonPatrolBoard
         new("mp_7621-5.7h", 0x200, "f9575bc59bf21dfecd10133264835e02890562f8", "unkprom", 0x0, false),
     ];
 
-    public static readonly GameDefinition Game = new("mpatrol", "Moon Patrol", "Moon Patrol",
+    public static readonly GameDefinition Game = new("mpatrol", "Moon Patrol", 1982, "Moon Patrol",
         Width, Height, 0, 6144000.0 / (384 * 282), Chips, roms => new MoonPatrolBoard(roms))
     {
         DisplayAspect = 4f / 3,

@@ -2,7 +2,7 @@ namespace Arcade.RollingThunder;
 
 internal sealed partial class RollingThunderBoard
 {
-    public static readonly GameDefinition Game = new("rthunder", "Rolling Thunder", "Namco revision 3",
+    public static readonly GameDefinition Game = new("rthunder", "Rolling Thunder", 1986, "Namco revision 3",
         Width, Height, 0, (double)Clock / FrameCycles,
         [
             new("rt3_1b.9c", 0x8000, "cb92709e94eb273b3ce44c55cd252170ad1017f4", "maincpu", 0x8000),

@@ -6,7 +6,7 @@ internal sealed partial class LunarLanderBoard
 
     private static GameDefinition CreateGame()
     {
-        GameDefinition game = new("llander", "Lunar Lander", "Atari revision 2",
+        GameDefinition game = new("llander", "Lunar Lander", 1979, "Atari revision 2",
             Width, Height, 0, (double)CpuClock / FrameClocks,
             [
                 new("034572-02.f1", 0x800, "5a15eaeaf825ccdf9ce013a6789cf51da20f785c", "maincpu", 0x6000),

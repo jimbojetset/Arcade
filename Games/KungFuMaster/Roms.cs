@@ -34,7 +34,7 @@ internal sealed partial class KungFuMasterBoard
         new("b-6f-.bin", 0x100, "268903f7d9be58a70d030b02bf31a2d6b5b6e249", "timing", 0x0, false),
     ];
 
-    public static readonly GameDefinition Game = new("kungfum", "Kung-Fu Master", "Kung-Fu Master (World)",
+    public static readonly GameDefinition Game = new("kungfum", "Kung-Fu Master", 1984, "Kung-Fu Master (World)",
         Width, Height, 0, 6144000.0 / (384 * 284), Chips, roms => new KungFuMasterBoard(roms))
     {
         DisplayAspect = 4f / 3,

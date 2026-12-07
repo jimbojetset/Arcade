@@ -10,7 +10,7 @@ internal sealed partial class TimePilotBoard
         (0x0b, "1 Coin / 5 Credits"), (0x0a, "1 Coin / 6 Credits"), (0x09, "1 Coin / 7 Credits"), (0, "Free Play")
     ];
 
-    public static readonly GameDefinition Game = new("timeplt", "Time Pilot", "Konami original",
+    public static readonly GameDefinition Game = new("timeplt", "Time Pilot", 1982, "Konami original",
         Width, Height, 90, FrameRate,
         [
             new("tm1", 0x2000, "c72f30988ac00cbe6549b71c3bcb414511e8b997", "maincpu", 0),

@@ -18,7 +18,7 @@ internal sealed partial class RampageBoard
         new("fg-3_4e_6-30-86.4e", 0x10000, "7e7818792845ec3687b3202eeade60a298ef513e", "gfx2", 0x30000),
     ];
 
-    public static readonly GameDefinition Game = new("rampage", "Rampage", "Rampage (Rev 3, 8/27/86)",
+    public static readonly GameDefinition Game = new("rampage", "Rampage", 1986, "Rampage (Rev 3, 8/27/86)",
         Width, Height, 0, 30, Chips, roms => new RampageBoard(roms))
     {
         DisplayAspect = 4f / 3,

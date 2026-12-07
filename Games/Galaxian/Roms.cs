@@ -2,7 +2,7 @@ namespace Arcade.Galaxian;
 
 internal sealed partial class GalaxianBoard
 {
-    public static readonly GameDefinition Game = new("galaxian", "Galaxian", "Namco set 1", 256, 224, 90, 60.6060606,
+    public static readonly GameDefinition Game = new("galaxian", "Galaxian", 1979, "Namco set 1", 256, 224, 90, 60.6060606,
         [
             new("galmidw.u", 0x0800, "e65f74e35b1bfaccd407e168ea55678ae9b68edf", "maincpu", 0x0000),
             new("galmidw.v", 0x0800, "02fdcd95d8511e64c0d2b007b874112d53e41045", "maincpu", 0x0800),

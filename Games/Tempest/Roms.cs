@@ -2,7 +2,7 @@ namespace Arcade.Tempest;
 
 internal sealed partial class TempestBoard
 {
-    public static readonly GameDefinition Game = new("tempest", "Tempest", "Atari revision 3 (revised hardware)",
+    public static readonly GameDefinition Game = new("tempest", "Tempest", 1981, "Atari revision 3 (revised hardware)",
         Width, Height, 0, 60,
         [
             new("136002-133.d1", 0x1000, "7bef95db9b1102d6b1166bda0ccb276ef4cc3764", "maincpu", 0x9000),

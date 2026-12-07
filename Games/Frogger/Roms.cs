@@ -2,7 +2,7 @@ namespace Arcade.Frogger;
 
 internal sealed partial class FroggerBoard
 {
-    public static readonly GameDefinition Game = new("frogger", "Frogger", "Konami", 256, 224, 90, 60.6060606,
+    public static readonly GameDefinition Game = new("frogger", "Frogger", 1981, "Konami", 256, 224, 90, 60.6060606,
         [
             new("frogger.26", 0x1000, "e7e021776cad00f095a1ebbef407b7c0a8f5d835", "maincpu", 0x0000),
             new("frogger.27", 0x1000, "5e8692f2b0c7f4b3642b3ee6670e1c3b20029cdc", "maincpu", 0x1000),

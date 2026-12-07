@@ -2,7 +2,7 @@ namespace Arcade.Galaga;
 
 internal sealed partial class GalagaBoard
 {
-    public static readonly GameDefinition Game = new("galaga", "Galaga", "Namco Rev. B", 288, 224, 90, 60.6060606,
+    public static readonly GameDefinition Game = new("galaga", "Galaga", 1981, "Namco Rev. B", 288, 224, 90, 60.6060606,
         [
             new("gg1_1b.3p", 0x1000, "ca7f5da42d4e76fd89bb0b35198a23c01462fbfe", "maincpu", 0x0000),
             new("gg1_2b.3m", 0x1000, "ab202aa259c3d332ef13dfb8fc8580ce2a5a253d", "maincpu", 0x1000),
