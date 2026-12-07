@@ -1,4 +1,4 @@
-namespace Arcade.Defender;
+namespace Arcade.Hardware;
 
 internal sealed class Pia6821(Func<byte> readA, Func<byte> readB, Action<byte>? writeB = null,
     Action<byte>? writeA = null)

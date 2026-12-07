@@ -1,3 +1,5 @@
+using Arcade.Hardware;
+
 using Arcade.CPU.Mos6502;
 
 namespace Arcade.Battlezone;
