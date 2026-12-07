@@ -279,11 +279,12 @@ internal static class Cabinet
 
         for (int frame = 0; frameLimit == 0 || frame < frameLimit; frame++)
         {
-            if (!sdl.PumpEvents())
+            if (!sdl.PumpEvents(board is TrackField.TrackFieldBoard && !paused && !sdl.DipSwitchesOpen))
                 break;
             MouseInput mouse = sdl.GetMouseInput(board is null || paused || sdl.DipSwitchesOpen ? null : Games[selected]);
             uint keys = sdl.Keys();
-            uint buttons = keys | (uint)sdl.JoystickControls(out StickInput stick);
+            Controls joystick = sdl.JoystickControls(out StickInput stick);
+            uint buttons = keys | (uint)joystick;
             uint navigation = buttons | (uint)stick.Directions;
             uint pressed = navigation & ~previous;
             previous = navigation;
@@ -382,6 +383,8 @@ internal static class Cabinet
                     }
                     if (board is TrackField.TrackFieldBoard track)
                     {
+                        const Controls runButtons = TrackField.RunButtons.Mask;
+                        input = (input & ~runButtons) | (joystick & runButtons) | sdl.TrackFieldRunKeys();
                         var (in0, in1) = sdl.TrackFieldPlayers();
                         track.SetExtraPlayers(in0, in1);
                     }

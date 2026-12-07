@@ -10,12 +10,12 @@ internal sealed unsafe partial class Sdl : IDisposable
     private const ulong WindowFullscreen = 0x1, WindowBorderless = 0x10, WindowResizable = 0x20;
     private const int MenuWidth = 1024, MenuHeight = 768;
     private const int KeyA = 4, KeyC = 6, KeyD = 7, KeyF = 9, KeyG = 10, KeyI = 12, KeyJ = 13, KeyK = 14, KeyL = 15;
-    private const int KeyO = 18, KeyS = 22, KeyU = 24, KeyW = 26, KeyF1 = 58, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
+    private const int KeyO = 18, KeyS = 22, KeyU = 24, KeyW = 26, KeyZ = 29, KeyF1 = 58, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
     private const uint Argb8888 = 0x16362004;
     private const uint AlphaBlend = 1;
     private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
-    private const uint WindowFocusLost = 0x20f, WindowClose = 0x210, KeyDownEvent = 0x300, MouseDownEvent = 0x401;
-    private static readonly int[] Scancodes = [82, 81, 80, 79, 29, 27, 30, 31, 34, 40, 41, 62, 18, 19, 23];
+    private const uint WindowFocusLost = 0x20f, WindowClose = 0x210, KeyDownEvent = 0x300, KeyUpEvent = 0x301, MouseDownEvent = 0x401;
+    private static readonly int[] Scancodes = [82, 81, 80, 79, KeyZ, 27, 30, 31, 34, 40, 41, 62, 18, 19, 23];
     private nint window, renderer, texture, backdrop, audio;
     private int textureWidth, textureHeight;
     private readonly uint windowId;
@@ -24,6 +24,8 @@ internal sealed unsafe partial class Sdl : IDisposable
     private bool joystickHasHat, pauseChord;
     private bool screenshotChord;
     private uint controlKeyPresses;
+    private readonly TrackField.RunButtons trackRunButtons = new();
+    private bool captureTrackRunKeys;
     private nint menuBackground;
     private nint[] banners = [];
 
@@ -77,8 +79,14 @@ internal sealed unsafe partial class Sdl : IDisposable
             FindJoystick();
     }
 
-    public bool PumpEvents()
+    public bool PumpEvents(bool trackFieldPlaying = false)
     {
+        if (trackFieldPlaying != captureTrackRunKeys)
+        {
+            trackRunButtons.Reset(trackFieldPlaying ? HeldTrackFieldRunKeys() : Controls.None);
+            captureTrackRunKeys = trackFieldPlaying;
+        }
+
         DipSwitchAction = false;
         controlKeyPresses = 0;
         SdlEvent data;
@@ -87,6 +95,15 @@ internal sealed unsafe partial class Sdl : IDisposable
         {
             if (data.Type == 0x100 || (data.Type == WindowClose && data.WindowId == windowId))
                 return false;
+
+            if (captureTrackRunKeys && data.WindowId == windowId &&
+                data.Type is KeyDownEvent or KeyUpEvent && data.KeyRepeat == 0)
+            {
+                if (data.Scancode == KeyZ)
+                    trackRunButtons.Set(Controls.Fire, data.Type == KeyDownEvent);
+                else if (data.Scancode == KeyC)
+                    trackRunButtons.Set(Controls.Fire3, data.Type == KeyDownEvent);
+            }
 
             bool dipEvent = DipSwitchesOpen && data.WindowId == dipWindowId;
             switch (data.Type)
@@ -105,6 +122,7 @@ internal sealed unsafe partial class Sdl : IDisposable
                     break;
                 case WindowFocusLost when data.WindowId == windowId:
                     controlKeyPresses = 0;
+                    trackRunButtons.Reset();
                     break;
                 case MouseDownEvent when dipEvent && data.MouseButton == 1:
                     ClickDipSwitch(data.MouseX, data.MouseY);
@@ -178,6 +196,17 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (KeyDown(KeyU)) keys |= (uint)Controls.Player3Fire;
         if (KeyDown(KeyO)) keys |= (uint)Controls.Player3Fire2;
         return keys | controlKeyPresses;
+    }
+
+    public Controls TrackFieldRunKeys() => trackRunButtons.Read();
+
+    private static Controls HeldTrackFieldRunKeys()
+    {
+        byte* state = SDL_GetKeyboardState(out int count);
+        Controls keys = KeyZ < count && state[KeyZ] != 0 ? Controls.Fire : Controls.None;
+        if (KeyC < count && state[KeyC] != 0)
+            keys |= Controls.Fire3;
+        return keys;
     }
 
     public (byte In0, byte In1) TrackFieldPlayers()

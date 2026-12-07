@@ -17,6 +17,7 @@ internal static class ArcadeChecks
         DipSwitchWiring();
         AtariVectorBoardWiring();
         BattlezoneInputPolling();
+        TrackFieldRunKeyOrder();
         BattlezoneSoundBoard();
         LandscapeSoundAndStorage();
         DefenderArcadeBoard();
@@ -146,6 +147,39 @@ internal static class ArcadeChecks
             ram[8] = 1;
             board.RunFrame(controls);
             Check(ram[9] == expected && ram[10] == expected, message);
+        }
+    }
+
+    private static void TrackFieldRunKeyOrder()
+    {
+        var keys = new Arcade.TrackField.RunButtons();
+        Tap(Controls.Fire);
+        Tap(Controls.Fire3);
+        Tap(Controls.Fire);
+        Check(keys.Read() == Controls.Fire && keys.Read() == Controls.Fire3 &&
+            keys.Read() == Controls.Fire && keys.Read() == Controls.None,
+            "Track & Field presents rapid Z-C-Z taps on separate input polls");
+
+        Tap(Controls.Fire);
+        Tap(Controls.Fire);
+        Check(keys.Read() == Controls.Fire && keys.Read() == Controls.None &&
+            keys.Read() == Controls.Fire && keys.Read() == Controls.None,
+            "Track & Field presents a release between repeated taps of the same button");
+
+        keys.Set(Controls.Fire, true);
+        keys.Set(Controls.Fire, true);
+        keys.Set(Controls.Fire3, true);
+        Check(keys.Read() == Controls.Fire && keys.Read() == (Controls.Fire | Controls.Fire3) &&
+            keys.Read() == (Controls.Fire | Controls.Fire3), "Track & Field keeps held switches pressed");
+        keys.Set(Controls.Fire, false);
+        Check(keys.Read() == Controls.Fire3, "Track & Field releases a single held switch");
+        keys.Reset();
+        Check(keys.Read() == Controls.None, "Track & Field clears its buffered keyboard state");
+
+        void Tap(Controls button)
+        {
+            keys.Set(button, true);
+            keys.Set(button, false);
         }
     }
 
