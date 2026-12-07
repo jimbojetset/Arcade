@@ -16,6 +16,7 @@ internal static class ArcadeChecks
             DrawTile(game);
         DipSwitchWiring();
         AtariVectorBoardWiring();
+        BattlezoneInputPolling();
         BattlezoneSoundBoard();
         LandscapeSoundAndStorage();
         DefenderArcadeBoard();
@@ -107,6 +108,46 @@ internal static class ArcadeChecks
         (FlatMemoryBus)board.GetType()
             .GetField("bus", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .GetValue(board)!;
+
+    private static void BattlezoneInputPolling()
+    {
+        var game = Game("bzone");
+        var roms = Regions(game);
+        byte[] main = roms["maincpu"];
+        byte[] pollSwitches =
+        [
+            0xa5, 0x08, 0xf0, 0xfc,
+            0xa9, 0x00, 0x85, 0x08,
+            0xad, 0x28, 0x18, 0x85, 0x09,
+            0xad, 0x28, 0x18, 0x85, 0x0a,
+            0x4c, 0x00, 0x50
+        ];
+        pollSwitches.CopyTo(main, 0x5000);
+        main[0x5100] = 0x40;
+        main[0x7ffb] = 0x51;
+        main[0x7ffd] = 0x50;
+
+        var board = game.Boot(roms);
+        byte[] ram = AtariBus(board).Memory;
+        board.RunFrame(Controls.Left | Controls.Fire | Controls.Start1);
+        board.RunFrame(Controls.Right);
+        board.RunFrame(Controls.None);
+        board.RunFrame(Controls.None);
+        Poll(Controls.None, 0x39, "Battlezone keeps buttons and the latest turn until the ROM reads them");
+        Poll(Controls.None, 0, "Battlezone releases a tap after the ROM polls");
+        Poll(Controls.Up, 0x0a, "Battlezone reads both tracks while Up is held");
+        Poll(Controls.Up, 0x0a, "Battlezone keeps both tracks moving while Up stays held");
+        Poll(Controls.None, 0, "Battlezone stops both tracks when Up is released");
+        board.RunFrame(Controls.Left);
+        Poll(Controls.Left | Controls.Right, 0, "Battlezone treats opposed steering as neutral");
+
+        void Poll(Controls controls, byte expected, string message)
+        {
+            ram[8] = 1;
+            board.RunFrame(controls);
+            Check(ram[9] == expected && ram[10] == expected, message);
+        }
+    }
 
     private static void BattlezoneSoundBoard()
     {

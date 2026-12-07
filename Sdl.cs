@@ -14,7 +14,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     private const uint Argb8888 = 0x16362004;
     private const uint AlphaBlend = 1;
     private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
-    private const uint WindowClose = 0x210, KeyDownEvent = 0x300, MouseDownEvent = 0x401;
+    private const uint WindowFocusLost = 0x20f, WindowClose = 0x210, KeyDownEvent = 0x300, MouseDownEvent = 0x401;
     private static readonly int[] Scancodes = [82, 81, 80, 79, 29, 27, 30, 31, 34, 40, 41, 62, 18, 19, 23];
     private nint window, renderer, texture, backdrop, audio;
     private int textureWidth, textureHeight;
@@ -23,6 +23,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     private int joystickAxes, joystickButtons;
     private bool joystickHasHat, pauseChord;
     private bool screenshotChord;
+    private uint controlKeyPresses;
     private nint menuBackground;
     private nint[] banners = [];
 
@@ -79,6 +80,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     public bool PumpEvents()
     {
         DipSwitchAction = false;
+        controlKeyPresses = 0;
         SdlEvent data;
         bool joysticksChanged = false;
         while (SDL_PollEvent(&data))
@@ -93,6 +95,16 @@ internal sealed unsafe partial class Sdl : IDisposable
                 case KeyDownEvent when data.Scancode == KeyF1 && data.KeyRepeat == 0 &&
                     (dipEvent || data.WindowId == windowId):
                     DipSwitchAction = true;
+                    break;
+                case KeyDownEvent when data.WindowId == windowId && data.KeyRepeat == 0:
+                    int control = Array.IndexOf(Scancodes, data.Scancode, 0, Enter);
+                    if (control >= 0)
+                        controlKeyPresses |= 1u << control;
+                    else if (data.Scancode == KeyC)
+                        controlKeyPresses |= (uint)Controls.Fire3;
+                    break;
+                case WindowFocusLost when data.WindowId == windowId:
+                    controlKeyPresses = 0;
                     break;
                 case MouseDownEvent when dipEvent && data.MouseButton == 1:
                     ClickDipSwitch(data.MouseX, data.MouseY);
@@ -165,7 +177,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (KeyDown(KeyL)) keys |= (uint)Controls.Player3Right;
         if (KeyDown(KeyU)) keys |= (uint)Controls.Player3Fire;
         if (KeyDown(KeyO)) keys |= (uint)Controls.Player3Fire2;
-        return keys;
+        return keys | controlKeyPresses;
     }
 
     public (byte In0, byte In1) TrackFieldPlayers()

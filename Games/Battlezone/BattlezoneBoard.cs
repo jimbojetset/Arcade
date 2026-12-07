@@ -22,7 +22,7 @@ internal sealed partial class BattlezoneBoard : IVectorGameBoard
     private Controls controls;
     private byte tankInputs;
     private int sampleCount;
-    private bool scoresReady;
+    private bool scoresReady, tankInputsRead;
 
     private BattlezoneBoard(IReadOnlyDictionary<string, byte[]> roms)
     {
@@ -56,10 +56,16 @@ internal sealed partial class BattlezoneBoard : IVectorGameBoard
         0x1800 => 0,
         0x1810 => (byte)math.Result,
         0x1818 => (byte)(math.Result >> 8),
-        0x1828 => tankInputs,
+        0x1828 => ReadTankInputs(),
         >= 0x1820 and <= 0x182f => sound.ReadPokey(offset & 15),
         _ => 0xff
     };
+
+    private byte ReadTankInputs()
+    {
+        tankInputsRead = true;
+        return tankInputs;
+    }
 
     private bool WriteMemory(ulong address, byte value)
     {
@@ -85,7 +91,7 @@ internal sealed partial class BattlezoneBoard : IVectorGameBoard
         controls = input;
         bool up = (input & Controls.Up) != 0, down = (input & Controls.Down) != 0;
         bool left = (input & Controls.Left) != 0, right = (input & Controls.Right) != 0;
-        tankInputs = (byte)((up, down, left, right) switch
+        byte drive = (up, down, left, right) switch
         {
             (true, false, true, false) => 0x02,
             (true, false, false, true) => 0x08,
@@ -96,7 +102,13 @@ internal sealed partial class BattlezoneBoard : IVectorGameBoard
             (_, _, true, false) => 0x06,
             (_, _, false, true) => 0x09,
             _ => 0
-        });
+        };
+
+        if (tankInputsRead)
+            tankInputs = 0;
+        tankInputsRead = false;
+        if (up || down || left || right)
+            tankInputs = (byte)((tankInputs & 0x70) | drive);
         if ((input & Controls.Fire) != 0) tankInputs |= 0x10;
         if ((input & Controls.Start1) != 0) tankInputs |= 0x20;
         if ((input & Controls.Start2) != 0) tankInputs |= 0x40;
