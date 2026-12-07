@@ -107,7 +107,6 @@ internal sealed partial class MissileCommandBoard : IGameBoard
     {
         fetchingOpcode = true;
         pixelAccessCycle = -1;
-        cpu.SetIrqLine(irqPending);
         return false;
     }
 
@@ -180,6 +179,7 @@ internal sealed partial class MissileCommandBoard : IGameBoard
             if (!irqAtSync && (value & 0x1f) == 1)
                 pixelAccessCycle = cpu.TotalCycles + 4;
             irqAtSync = irqPending;
+            cpu.SetIrqLine(irqAtSync);
             fetchingOpcode = false;
         }
         return value;

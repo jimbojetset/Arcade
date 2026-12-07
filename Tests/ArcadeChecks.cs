@@ -18,6 +18,7 @@ internal static class ArcadeChecks
         AtariVectorBoardWiring();
         AtariEaromAndInputs();
         MissileCommandPixelBus();
+        MissileCommandPixelIrq();
         BattlezoneInputPolling();
         TrackFieldRunKeyOrder();
         BattlezoneSoundBoard();
@@ -455,6 +456,35 @@ internal static class ArcadeChecks
         bus.WriteByte(0x4800, 0x41);
         board.RunFrame(Controls.None, default, new MouseInput(0, 0, 20, -20, true, false, false));
         Check(bus.ReadByte(0x4800) == 0xcc, "Missile Command reads the mouse through the four-bit trackball counters");
+    }
+
+    private static void MissileCommandPixelIrq()
+    {
+        var game = Game("missile");
+        var roms = Regions(game);
+        byte[] program = roms["maincpu"];
+        byte[] setup = [0x58, 0xa2, 0, 0xa9, 0xe0, 0x24, 0x24];
+        setup.CopyTo(program, 0x5000);
+
+        const int cyclesToIrq = 64 * 80 - 2;
+        const int setupCycles = 9;
+        int nops = (cyclesToIrq - setupCycles - 1) / 2;
+        Array.Fill(program, (byte)0xea, 0x5000 + setup.Length, nops);
+        int draw = 0x5000 + setup.Length + nops;
+        new byte[] { 0x81, 0x20, 0x81, 0x22, 0x4c, (byte)(draw + 4), (byte)((draw + 4) >> 8) }
+            .CopyTo(program, draw);
+        new byte[] { 0x8d, 0, 0x4d, 0x40 }.CopyTo(program, 0x7000);
+        program[0x7ffd] = 0x50;
+        program[0x7fff] = 0x70;
+        roms["proms"][0x10] = 0xee;
+        roms["proms"][0x11] = 0xdd;
+
+        var board = game.Boot(roms);
+        var bus = AtariBus(board);
+        bus.Load(0x20, [0x70, 0x23, 0x01, 0x25]);
+        board.RunFrame(Controls.None);
+        Check(bus.ReadByte(0x08dc) == 0x11 && bus.ReadByte(0x0940) == 0x22 && bus.ReadByte(0x2501) == 0,
+            "Missile Command preserves masked pixel writes when an IRQ rises during opcode fetch");
     }
 
     private static void TwinStickBoards()
