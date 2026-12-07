@@ -16,7 +16,7 @@
     <None Update="Assets/Banners/*.png" TargetPath="Assets/Banners/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Assets/Controls/*.png" TargetPath="Assets/Controls/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Games/SpaceInvaders/Cabinet.png" TargetPath="Games/SpaceInvaders/Cabinet.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Update="Games/Commando/YMFM-LICENSE.txt;Sound/VLM5030-LICENSE.txt;Games/RollingThunder/YMFM-LICENSE.txt;Games/OutRun/MAME-LICENSE.txt;Games/THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Games/Commando/YMFM-LICENSE.txt;Sound/VLM5030-LICENSE.txt;Games/RollingThunder/YMFM-LICENSE.txt;Games/OutRun/MAME-LICENSE.txt;Games/THIRD-PARTY-NOTICES.md;Hardware/MAME-BSD.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Import Project="CPU/68000/Mc68k.targets" />

@@ -11,7 +11,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     private const ulong WindowFullscreen = 0x1, WindowBorderless = 0x10, WindowResizable = 0x20;
     private const int MenuWidth = 1024, MenuHeight = 768;
     private const int KeyA = 4, KeyC = 6, KeyD = 7, KeyF = 9, KeyG = 10, KeyI = 12, KeyJ = 13, KeyK = 14, KeyL = 15;
-    private const int KeyO = 18, KeyS = 22, KeyU = 24, KeyW = 26, KeyZ = 29, KeyF1 = 58, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
+    private const int KeyO = 18, KeyR = 21, KeyS = 22, KeyU = 24, KeyW = 26, KeyZ = 29, KeyF1 = 58, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
     private const uint Argb8888 = 0x16362004;
     private const uint AlphaBlend = 1;
     private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
@@ -178,6 +178,21 @@ internal sealed unsafe partial class Sdl : IDisposable
         return new(x, y, dx, dy, dx != 0 || dy != 0, (buttons & 1) != 0, (buttons & 4) != 0, (buttons & 2) != 0);
     }
 
+    public (Controls FourthPlayer, byte Coins) GauntletInputs()
+    {
+        byte* state = SDL_GetKeyboardState(out int count);
+        bool Down(int code) => code < count && state[code] != 0;
+        Controls fourth = Controls.None;
+        if (Down(96)) fourth |= Controls.Up;
+        if (Down(90)) fourth |= Controls.Down;
+        if (Down(92)) fourth |= Controls.Left;
+        if (Down(94)) fourth |= Controls.Right;
+        if (Down(89)) fourth |= Controls.Fire;
+        if (Down(91)) fourth |= Controls.Fire2;
+        int coin = (Down(35) ? 4 : 0) | (Down(36) ? 2 : 0) | (Down(37) ? 1 : 0);
+        return (fourth, (byte)coin);
+    }
+
     public uint Keys()
     {
         byte* state = SDL_GetKeyboardState(out int count);
@@ -205,6 +220,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (KeyDown(KeyD)) keys |= (uint)Controls.Player2Right;
         if (KeyDown(KeyF)) keys |= (uint)Controls.Player2Fire;
         if (KeyDown(KeyG)) keys |= (uint)Controls.Player2Fire2;
+        if (KeyDown(KeyR)) keys |= (uint)Controls.Player2Fire3;
         if (KeyDown(KeyI)) keys |= (uint)Controls.Player3Up;
         if (KeyDown(KeyK)) keys |= (uint)Controls.Player3Down;
         if (KeyDown(KeyJ)) keys |= (uint)Controls.Player3Left;

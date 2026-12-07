@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for 36 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809, 6808 and 68000 CPU cores.
+Arcade is a desktop emulator for 38 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809, 6808, 68000 and 68010 CPU cores.
 
 ## Getting started
 
@@ -61,11 +61,13 @@ To add a game to the menu, set its `ReleaseYear`, put its definition in release 
 - [Kung-Fu Master](ROMs/kungfum/README.md)
 - [Yie Ar Kung-Fu](ROMs/yiear/README.md)
 - [Commando](ROMs/commando/README.md)
+- [Gauntlet](ROMs/gauntlet/README.md)
 - [Arkanoid](ROMs/arkanoid/README.md)
 - [Bubble Bobble](ROMs/bublbobl/README.md)
 - [Rampage](ROMs/rampage/README.md)
 - [Out Run](ROMs/outrun/README.md)
 - [Rolling Thunder](ROMs/rthunder/README.md)
+- [Golden Axe](ROMs/goldnaxe/README.md)
 
 Menu artwork uses arcade marquee scans and gameplay captures. [Arcade Database](https://adb.arcadeitalia.net/) · [Taito Space Invaders marquee reference](https://arcadewow.co.uk/products/space-invaders-arcade-machine-for-sale)
 

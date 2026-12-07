@@ -31,7 +31,8 @@ internal enum Controls : uint
     Player3Left = 1 << 27,
     Player3Right = 1 << 28,
     Player3Fire = 1 << 29,
-    Player3Fire2 = 1 << 30
+    Player3Fire2 = 1 << 30,
+    Player2Fire3 = 1u << 31
 }
 
 internal readonly record struct StickInput(short X, short Y)
@@ -115,7 +116,7 @@ internal static class Cabinet
     private const Controls GameControls = Controls.Up | Controls.Down | Controls.Left | Controls.Right |
         Controls.Fire | Controls.Fire2 | Controls.Fire3 | Controls.Start1 | Controls.Start2 | Controls.Coin |
         Controls.Player2Up | Controls.Player2Down | Controls.Player2Left | Controls.Player2Right |
-        Controls.Player2Fire | Controls.Player2Fire2 | Controls.Player3Up | Controls.Player3Down |
+        Controls.Player2Fire | Controls.Player2Fire2 | Controls.Player2Fire3 | Controls.Player3Up | Controls.Player3Down |
         Controls.Player3Left | Controls.Player3Right | Controls.Player3Fire | Controls.Player3Fire2;
 
     public static readonly GameDefinition[] Games =
@@ -151,11 +152,13 @@ internal static class Cabinet
         KungFuMaster.KungFuMasterBoard.Game,
         YieArKungFu.YieArKungFuBoard.Game,
         Commando.CommandoBoard.Game,
+        Gauntlet.GauntletBoard.Game,
         Arkanoid.ArkanoidBoard.Game,
         BubbleBobble.BubbleBobbleBoard.Game,
         Rampage.RampageBoard.Game,
         OutRun.OutRunBoard.Game,
-        RollingThunder.RollingThunderBoard.Game
+        RollingThunder.RollingThunderBoard.Game,
+        GoldenAxe.GoldenAxeBoard.Game
     ];
 
     public static int Start(string[] args)
@@ -418,6 +421,11 @@ internal static class Cabinet
                         input = (input & ~runButtons) | (joystick & runButtons) | sdl.TrackFieldRunKeys();
                         var (in0, in1) = sdl.TrackFieldPlayers();
                         track.SetExtraPlayers(in0, in1);
+                    }
+                    if (board is Gauntlet.GauntletBoard gauntlet)
+                    {
+                        var (fourth, coins) = sdl.GauntletInputs();
+                        gauntlet.SetCabinetInputs(fourth, coins);
                     }
                     board.RunFrame(input, stick, mouse);
                     highScores?.Update();

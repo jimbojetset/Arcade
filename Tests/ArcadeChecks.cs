@@ -549,7 +549,7 @@ internal static class ArcadeChecks
     {
         string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "missile", "mooncrst", "bzone", "falconz", "defender",
             "scramble", "astdelux", "centiped", "frogger", "dkong", "galaga", "tempest", "zaxxon", "mspacman", "robotron", "mpatrol", "dkongjr", "timeplt", "starwars",
-            "trackfld", "bombjack", "kchamp", "1942", "kungfum", "yiear", "commando", "arkanoid", "bublbobl", "rampage", "outrun", "rthunder"];
+            "trackfld", "bombjack", "kchamp", "1942", "kungfum", "yiear", "commando", "gauntlet", "arkanoid", "bublbobl", "rampage", "outrun", "rthunder", "goldnaxe"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         var years = Cabinet.Games.Select(game => game.ReleaseYear);
         Check(years.SequenceEqual(years.Order()), "menu banner years follow release order");
@@ -778,12 +778,21 @@ internal static class ArcadeChecks
         Check(bus.ReadMemory(0x4000) == 0x20, "Phoenix video pages retain separate RAM");
     }
 
-    private static void WireOutRunProgram(byte[] sockets, int start, ReadOnlySpan<byte> program)
+    private static void WireGauntletProgram(byte[] sockets, int start, ReadOnlySpan<byte> program)
     {
         for (int i = 0; i < program.Length; i++)
         {
             int address = start + i;
-            sockets[(address >> 1) + (address & 1) * 0x10000] = program[i];
+            sockets[((address >> 1) ^ 0x4000) + (address & 1) * 0x8000] = program[i];
+        }
+    }
+
+    private static void WireOutRunProgram(byte[] sockets, int start, ReadOnlySpan<byte> program, int laneLength = 0x10000)
+    {
+        for (int i = 0; i < program.Length; i++)
+        {
+            int address = start + i;
+            sockets[(address >> 1) + (address & 1) * laneLength] = program[i];
         }
     }
 
@@ -998,6 +1007,28 @@ internal static class ArcadeChecks
                 roms["proms"][0x142] = 1;
                 roms["proms"][0x31] = 0x3e;
                 break;
+            case "gauntlet":
+                expectedPixel = 0xfffe0000;
+                WireGauntletProgram(roms["maincpu"], 0, [0, 0x80, 0x1f, 0xf0, 0, 0, 1, 0]);
+                WireGauntletProgram(roms["maincpu"], 0x100,
+                [
+                    0x33, 0xfc, 0xff, 0, 0, 0x91, 0x05, 0x1e,
+                    0x33, 0xfc, 0, 0, 0, 0x80, 0x31, 0x50,
+                    0x13, 0xfc, 0, 0x52, 0, 0x80, 0x20, 0x01,
+                    0x13, 0xfc, 0, 0x4b, 0, 0x80, 0x20, 0x03,
+                    0x60, 0xfe
+                ]);
+                break;
+            case "goldnaxe":
+                WireOutRunProgram(roms["maincpu"], 0, [0, 0xff, 0xff, 0xf0, 0, 0, 1, 0], 0x40000);
+                WireOutRunProgram(roms["maincpu"], 0x100,
+                [
+                    0x33, 0xfc, 0x10, 0x0f, 0, 0x14, 0, 0,
+                    0x13, 0xfc, 0, 0x20, 0, 0xc4, 0, 1,
+                    0x13, 0xfc, 0, 0x02, 0, 0xff, 0xfc, 0x00,
+                    0x60, 0xfe
+                ], 0x40000);
+                break;
             case "outrun":
                 WireOutRunProgram(roms["maincpu"], 0, [0, 6, 0x7f, 0xf0, 0, 0, 1, 0]);
                 WireOutRunProgram(roms["maincpu"], 0x100,
@@ -1054,6 +1085,32 @@ internal static class ArcadeChecks
             Check(board.Pixels[^(x + 1)] == expectedPixel, "Moon Patrol flips the score panel within the visible raster");
         }
 
+        if (game.Id == "gauntlet")
+        {
+            var bus = (IMc68kBus)board;
+            var code = Mc68kFunctionCode.SupervisorData;
+            Check(board.HighScores!.ReadHighScores()[..2].SequenceEqual(new byte[] { 0x52, 0xff }),
+                "Gauntlet EEPROM locks again after a byte write");
+            Check(bus.ReadWord(0x803000, code) == 0xfffd, "Gauntlet Warrior fire input is active low");
+            var slap = new Arcade.Gauntlet.Slapstic104();
+            slap.Access(0x038000, true);
+            slap.Access(0x038050, true);
+            Check(slap.Bank == 1, "Gauntlet's Slapstic 104 directly selects bank 1");
+            slap.Access(0x038000, true);
+            slap.Access(0x0410d2, false);
+            slap.Access(0x03ee6a, true);
+            slap.Access(0x03eec8, true);
+            slap.Access(0x038040, true);
+            Check(slap.Bank == 0, "Gauntlet's Slapstic 104 clocks its alternate bank sequence");
+        }
+        if (game.Id == "goldnaxe")
+        {
+            var bus = (IMc68kBus)board;
+            var code = Mc68kFunctionCode.SupervisorData;
+            Check(bus.ReadWord(0xffecd0, code) == 0xfdff && bus.ReadWord(0xffec96, code) == 0xee00,
+                "Golden Axe protection board mirrors player and service inputs");
+            Check(board.HighScores!.ReadHighScores().Length == 0x38, "Golden Axe snapshots its ranking table");
+        }
         if (game.Id == "outrun")
         {
             var scores = board.HighScores!;

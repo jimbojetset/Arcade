@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Arcade.CPU;
+using Arcade.Hardware;
 
 namespace Arcade.OutRun;
 
@@ -47,7 +48,7 @@ internal sealed partial class OutRunBoard : IGameBoard, IDisposable
         roadRom = WireProgram(roms["subcpu"]);
         scores = new HighScoreRam(workRam.AsMemory(0x46e, 0x118));
         sound = new SoundBoard(roms["soundcpu"], roms["pcm"]);
-        tilePixels = DecodeTiles(roms["tiles"]);
+        tilemap = new SegaTilemap(tileRam, textRam, roms["tiles"]);
         spritePixels = WireSprites(roms["sprites"]);
         roadPixels = DecodeRoads(roms["road"]);
         displayedSprites[0] = 0x80;
@@ -100,7 +101,7 @@ internal sealed partial class OutRunBoard : IGameBoard, IDisposable
         }
 
         RunUntil(pixel + 261 * LineClocks);
-        LatchTileScroll();
+        tilemap.LatchScroll();
         RunUntil(pixel + FrameClocks);
         audioCount = sound.EndFrame(audio, ++frames * FrameClocks * SoundClock / PixelClock);
         if (workRam[0x46e] == 0x05 && workRam[0x585] == 0x20)

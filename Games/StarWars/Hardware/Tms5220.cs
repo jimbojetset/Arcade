@@ -76,15 +76,19 @@ public sealed class Tms5220
 
     public Tms5220(int clockHz = StarWarsHardware.MasterClockHz / 18)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clockHz);
-
-        ClockHz = clockHz;
-        NativeSampleRate = clockHz / 80;
+        SetClock(clockHz);
         Reset();
     }
 
-    public int ClockHz { get; }
-    public int NativeSampleRate { get; }
+    public int ClockHz { get; private set; }
+    public int NativeSampleRate => ClockHz / 80;
+
+    internal void SetClock(int clockHz)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clockHz);
+        ClockHz = clockHz;
+    }
+
     public bool Talking { get; private set; }
     public bool ReadyQ => _busyCpuCycles > 0 || (_externalMode && _fifoCount >= FifoSize);
     public byte DataBusOutput => _readLatch;
