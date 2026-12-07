@@ -18,8 +18,8 @@ internal sealed unsafe partial class Sdl : IDisposable
     private static readonly int[] Scancodes = [82, 81, 80, 79, KeyZ, 27, 30, 31, 34, 40, 41, 62, 18, 19, 23];
     private static readonly (ControlIcons Icon, string File)[] ControlIconFiles =
     [
-        (ControlIcons.Joystick, "joystick"),
         (ControlIcons.Button, "button"),
+        (ControlIcons.Joystick, "joystick"),
         (ControlIcons.DualStick, "dual-stick"),
         (ControlIcons.Mouse, "mouse")
     ];
@@ -226,7 +226,7 @@ internal sealed unsafe partial class Sdl : IDisposable
                 | Pin(17, 0x10) | Pin(16, 0x20) | Pin(5, 0x40)));
     }
 
-    public (bool Advance, bool Manual, bool ResetScore) DefenderServiceButtons()
+    public (bool Advance, bool Manual, bool ResetScore) WilliamsServiceButtons()
     {
         byte* state = SDL_GetKeyboardState(out int count);
         return (Pressed(59), Pressed(60), Pressed(61));
@@ -267,6 +267,16 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (joystickButtons > 1 && SDL_GetJoystickButton(joystick, 1)) input |= Controls.Fire2;
         if (joystickButtons > 2 && SDL_GetJoystickButton(joystick, 2)) input |= Controls.Fire3;
         return input;
+    }
+
+    public Controls RightStickControls()
+    {
+        StickInput rightStick = default;
+        if (gamepad != 0)
+            rightStick = new(SDL_GetGamepadAxis(gamepad, 2), SDL_GetGamepadAxis(gamepad, 3));
+        else if (joystick != 0 && joystickAxes >= 4)
+            rightStick = new(SDL_GetJoystickAxis(joystick, 2), SDL_GetJoystickAxis(joystick, 3));
+        return (Controls)((uint)rightStick.Directions * (uint)Controls.Player2Up);
     }
 
     private void FindJoystick()

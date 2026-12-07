@@ -101,6 +101,7 @@ internal sealed record GameDefinition(
     public float? DisplayAspect { get; init; }
     public bool VectorDisplay { get; init; }
     public bool UsesMouse { get; init; }
+    public bool UsesTwinSticks { get; init; }
     public ControlIcons RecommendedControls { get; init; } = ControlIcons.Joystick | ControlIcons.Button;
     public float DisplayScale { get; init; } = 1;
     public GameDefinition? AlternateRomSet { get; init; }
@@ -136,11 +137,13 @@ internal static class Cabinet
         Tempest.TempestBoard.Game,
         Zaxxon.ZaxxonBoard.Game,
         MsPacMan.MsPacManBoard.Game,
+        Robotron.RobotronBoard.Game,
         MoonPatrol.MoonPatrolBoard.Game,
         DonkeyKongJr.DonkeyKongJrBoard.Game,
         StarWars.StarWarsBoard.Game,
         TrackField.TrackFieldBoard.Game,
         BombJack.BombJackBoard.Game,
+        KarateChamp.KarateChampBoard.Game,
         Capcom1942.Board1942.Game,
         KungFuMaster.KungFuMasterBoard.Game,
         Commando.CommandoBoard.Game,
@@ -388,10 +391,17 @@ internal static class Cabinet
                     Controls input = (Controls)buttons & GameControls;
                     if (board is SpaceInvadersBoard)
                         input |= (Controls)keys & (Controls.InvadersEgg1 | Controls.InvadersEgg2 | Controls.InvadersTilt);
+                    if (Games[selected].UsesTwinSticks)
+                        input |= sdl.RightStickControls();
                     if (board is Defender.DefenderBoard defender)
                     {
-                        var (advance, manual, resetScore) = sdl.DefenderServiceButtons();
+                        var (advance, manual, resetScore) = sdl.WilliamsServiceButtons();
                         defender.SetServiceButtons(advance, manual, resetScore);
+                    }
+                    if (board is Robotron.RobotronBoard robotron)
+                    {
+                        var (advance, manual, resetScore) = sdl.WilliamsServiceButtons();
+                        robotron.SetServiceButtons(advance, manual, resetScore);
                     }
                     if (board is TrackField.TrackFieldBoard track)
                     {

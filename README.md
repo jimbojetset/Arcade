@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for 29 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809 and 6808 CPU cores.
+Arcade is a desktop emulator for 31 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809 and 6808 CPU cores.
 
 ## Getting started
 
@@ -48,11 +48,13 @@ To add a game to the menu, put its definition in release order in `Cabinet.Games
 - [Tempest](ROMs/tempest/README.md)
 - [Zaxxon](ROMs/zaxxon/README.md)
 - [Ms. Pac-Man](ROMs/mspacman/README.md)
+- [Robotron: 2084](ROMs/robotron/README.md)
 - [Moon Patrol](ROMs/mpatrol/README.md)
 - [Donkey Kong Jr.](ROMs/dkongjr/README.md)
 - [Star Wars](ROMs/starwars/README.md)
 - [Track & Field](ROMs/trackfld/README.md)
 - [Bomb Jack](ROMs/bombjack/README.md)
+- [Karate Champ](ROMs/kchamp/README.md)
 - [1942](ROMs/1942/README.md)
 - [Kung-Fu Master](ROMs/kungfum/README.md)
 - [Commando](ROMs/commando/README.md)
@@ -92,6 +94,8 @@ Arkanoid uses left and right to turn the spinner. The farther you tilt the analo
 In Asteroids Deluxe, use Left and Right to rotate, Z to fire, Up or X to thrust, and C for shields. In Tempest, move the mouse horizontally, use Left and Right, or tilt the analog stick to turn the spinner. Fire with Z or left click and use the Superzapper with X or right click.
 
 In Lunar Lander, use Left and Right to rotate, Up or Z to thrust, X to abort, and C or 2 to select the mission. Pushing an analog stick up varies the thrust. In Battlezone, use Up and Down to drive, Left and Right to turn, and Z to fire. Both games use 1 to start after inserting the required coins.
+
+Robotron: 2084 and Karate Champ use both gamepad sticks. On a keyboard, the arrow keys act as the left stick and WASD acts as the right stick. In Robotron, the left stick moves and the right stick fires. In Karate Champ, combine both sticks to perform moves.
 
 Bubble Bobble and Rampage also take player-two input on **WASD** and **F/G**. In Rampage, player three uses **IJKL** and **U/O**. In Rampage, Player 1 punches with Z and jumps with X. After inserting a coin, press 1 or X to start as George. Other players join with their jump button. [Defender controls and ROM setup](ROMs/defender/README.md)
 

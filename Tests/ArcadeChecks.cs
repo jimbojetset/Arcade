@@ -22,6 +22,7 @@ internal static class ArcadeChecks
         BattlezoneSoundBoard();
         LandscapeSoundAndStorage();
         DefenderArcadeBoard();
+        TwinStickBoards();
         GalagaCocktailCharacters();
         PhoenixVideoPages();
         NmiBoards();
@@ -428,11 +429,69 @@ internal static class ArcadeChecks
         Check(bus.ReadMemory(0xb001) == 2, "Defender resets after the armed watchdog expires");
     }
 
+    private static void TwinStickBoards()
+    {
+        var robotronGame = Game("robotron");
+        var roms = Regions(robotronGame);
+        roms["maincpu"][0] = 0xab;
+        roms["maincpu"][0xd000] = 0x20;
+        roms["maincpu"][0xd001] = 0xfe;
+        roms["maincpu"][0xfffe] = 0xd0;
+        roms["soundcpu"][0] = 0x20;
+        roms["soundcpu"][1] = 0xfe;
+        roms["soundcpu"][0xffe] = 0xf0;
+        var robotron = (Arcade.Robotron.RobotronBoard)robotronGame.Boot(roms);
+        robotron.WriteMemory(0xc900, 1);
+        robotron.WriteMemory(1, 0xc0);
+        robotron.WriteMemory(0xca04, 1);
+        robotron.WriteMemory(0xca05, 1);
+        robotron.WriteMemory(0xca06, 6);
+        robotron.WriteMemory(0xca07, 5);
+        robotron.WriteMemory(0xca00, 0);
+        Check(robotron.ReadMemory(0x101) == 0, "Robotron maps ROM over low RAM for blitter reads");
+        robotron.WriteMemory(0xc900, 0);
+        Check(robotron.ReadMemory(0x101) == 0xab && robotron.ReadMemory(0x102) == 0,
+            "Robotron SC1 transfers two bytes with the size XOR");
+        robotron.WriteMemory(0xc805, 4);
+        robotron.WriteMemory(0xc807, 4);
+        robotron.WriteMemory(0xc80d, 4);
+        robotron.SetDips(1);
+        robotron.RunFrame(Controls.Start1 | Controls.Left | Controls.Player2Up | Controls.Player2Right);
+        Check(robotron.ReadMemory(0xc804) == 0x54 && robotron.ReadMemory(0xc806) == 2,
+            "Robotron reads separate movement and fire switches");
+        Check(robotron.ReadMemory(0xc80c) == 0, "Robotron reads the coin-door advance selector");
+        robotron.WriteMemory(0xcf6e, 4);
+        robotron.RunFrame(Controls.None);
+        Check(robotron.HighScores.ReadHighScores()[0x36e] == 0xf4, "Robotron captures nibble-wide CMOS");
+
+        var karateGame = Game("kchamp");
+        roms = Regions(karateGame);
+        roms["maincpu"][0] = roms["soundcpu"][0] = 0x76;
+        var karate = (Arcade.KarateChamp.KarateChampBoard)karateGame.Boot(roms);
+        karate.SetDips(0x5f);
+        Check(karate.ReadPort(0x80) == 0x5f, "Karate Champ reads the DIP bank");
+        karate.RunFrame(Controls.Left | Controls.Player2Up);
+        Check(karate.ReadPort(0x90) == 0xbd, "Karate Champ reads both four-way switches");
+        karate.RunFrame(Controls.Left | Controls.Down | Controls.Player2Up);
+        karate.RunFrame(Controls.Left | Controls.Down | Controls.Player2Up);
+        Check(karate.ReadPort(0x90) == 0xb7, "Karate Champ holds one direction per stick on a diagonal");
+        byte[] scoreData = new byte[0x6f];
+        scoreData[1] = 0x27;
+        scoreData[0x6d] = 0x49;
+        Check(karate.HighScores.TryRestoreHighScores(scoreData), "Karate Champ queues both high-score regions");
+        karate.WriteMemory(0xc040, 2);
+        karate.WriteMemory(0xc0ab, 1);
+        karate.WriteMemory(0xc0c0, 2);
+        karate.RunFrame(Controls.None);
+        Check(karate.ReadMemory(0xc041) == 0x27 && karate.ReadMemory(0xc0c1) == 0x49,
+            "Karate Champ restores both high-score regions after initialization");
+    }
+
     private static void MenuNavigation()
     {
         string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "mooncrst", "bzone", "falconz", "defender",
-            "scramble", "astdelux", "centiped", "frogger", "dkong", "galaga", "tempest", "zaxxon", "mspacman", "mpatrol", "dkongjr", "starwars",
-            "trackfld", "bombjack", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
+            "scramble", "astdelux", "centiped", "frogger", "dkong", "galaga", "tempest", "zaxxon", "mspacman", "robotron", "mpatrol", "dkongjr", "starwars",
+            "trackfld", "bombjack", "kchamp", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         var menu = new MenuCarousel(Cabinet.Games.Length, 0);
         Check(menu.Selected == 0 && menu.GameAt(-2) == order.Length - 2 && menu.GameAt(2) == 2 &&
@@ -842,6 +901,20 @@ internal static class ArcadeChecks
                 roms["soundcpu"][1] = 0xfe;
                 roms["soundcpu"][0x7fe] = 0xf8;
                 expectedPixel = 0xffff0000;
+                break;
+            case "robotron":
+                new byte[] { 0x86, 7, 0xb7, 0xc0, 1, 0x86, 0x10, 0xb7, 3, 7, 0x20, 0xfe }
+                    .CopyTo(roms["maincpu"], 0xd000);
+                roms["maincpu"][0xfffe] = 0xd0;
+                roms["soundcpu"][0] = 0x20;
+                roms["soundcpu"][1] = 0xfe;
+                roms["soundcpu"][0xffe] = 0xf0;
+                break;
+            case "kchamp":
+                PutTile(0xe040);
+                roms["tiles"][8] = 0x80;
+                roms["proms"][129] = 15;
+                roms["soundcpu"][0] = 0x76;
                 break;
             default: throw new InvalidOperationException($"Missing fixture for {game.Id}");
         }
