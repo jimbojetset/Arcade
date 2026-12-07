@@ -16,6 +16,7 @@ internal static class ArcadeChecks
             DrawTile(game);
         DipSwitchWiring();
         AtariVectorBoardWiring();
+        AtariEaromAndInputs();
         BattlezoneInputPolling();
         TrackFieldRunKeyOrder();
         BattlezoneSoundBoard();
@@ -109,6 +110,83 @@ internal static class ArcadeChecks
         (FlatMemoryBus)board.GetType()
             .GetField("bus", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .GetValue(board)!;
+
+    private static void AtariEaromAndInputs()
+    {
+        string scoreFolder = Path.Combine(Path.GetTempPath(), $"arcade-earom-{Guid.NewGuid():N}");
+        try
+        {
+            foreach (bool tempest in new[] { false, true })
+            {
+                var game = Game(tempest ? "tempest" : "astdelux");
+                var roms = Regions(game);
+                byte[] program = roms["maincpu"];
+                int reset = tempest ? 0x9000 : 0x6000;
+                int resetVector = tempest ? 0xdffc : 0x7ffc;
+                program[reset] = 0x4c;
+                program[reset + 2] = (byte)(reset >> 8);
+                program[resetVector + 1] = (byte)(reset >> 8);
+                if (!tempest)
+                {
+                    program[0x6100] = 0x40;
+                    program[0x7ffb] = 0x61;
+                }
+
+                var board = game.Boot(roms);
+                var score = new HighScoreSave(game, board.HighScores!, scoreFolder);
+                board.RunFrame(Controls.Fire | Controls.Fire2 | Controls.Fire3 | Controls.Right | Controls.Coin | Controls.Start1);
+                score.Update();
+                var bus = AtariBus(board);
+                if (tempest)
+                {
+                    bus.WriteByte(0x60cf, 3);
+                    bus.WriteByte(0x60df, 3);
+                    bus.WriteByte(0x60cb, 0);
+                    bus.WriteByte(0x60db, 0);
+                    Check(bus.ReadByte(0x60c8) == 0x0c && bus.ReadByte(0x60d8) == 0x38,
+                        "Tempest reads the spinner and both buttons through the POKEY pot inputs");
+                    Check((bus.ReadByte(0x0c00) & 4) == 0, "Tempest registers the left coin switch");
+                    Check(bus.ReadByte(0x0d00) == (byte)game.DefaultDips &&
+                        bus.ReadByte(0x0e00) == (byte)(game.DefaultDips >> 8), "Tempest reads both DIP banks");
+                    bus.WriteByte(0x6080, 0x7b);
+                    Check(bus.ReadByte(0x6060) == 0x7b && bus.ReadByte(0x6070) == 0, "Tempest reads the mathbox result");
+                }
+                else
+                {
+                    Check(bus.ReadByte(0x2003) == 0x80 && bus.ReadByte(0x2004) == 0x80 &&
+                        bus.ReadByte(0x2405) == 0x80 && bus.ReadByte(0x2406) == 0x80,
+                        "Asteroids Deluxe reads shields, fire, thrust and rotation");
+                    Check(bus.ReadByte(0x2c08) == (byte)(game.DefaultDips >> 8), "Asteroids Deluxe reads coinage through the POKEY");
+                    bus.WriteByte(0x200, 27);
+                    bus.WriteByte(0x3c04, 0x80);
+                    Check(bus.ReadByte(0x300) == 27, "Asteroids Deluxe swaps the two player RAM banks");
+                }
+
+                ulong address = tempest ? 0x6021ul : 0x3221ul;
+                ulong command = tempest ? 0x6040ul : 0x3a00ul;
+                ulong readback = tempest ? 0x6050ul : 0x2c40ul;
+                bus.WriteByte(address, 0x5a);
+                bus.WriteByte(command, 0x0e);
+                bus.WriteByte(command, 0x0c);
+                board.RunFrame(Controls.None);
+                score.Update();
+                score.Flush();
+
+                var restarted = game.Boot(roms);
+                _ = new HighScoreSave(game, restarted.HighScores!, scoreFolder);
+                restarted.RunFrame(Controls.None);
+                bus = AtariBus(restarted);
+                bus.WriteByte(address, 0);
+                bus.WriteByte(command, 9);
+                bus.WriteByte(command, 8);
+                Check(bus.ReadByte(readback) == 0x5a, $"{game.Title} restores scores to the EAROM after relaunch");
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(scoreFolder)) Directory.Delete(scoreFolder, recursive: true);
+        }
+    }
 
     private static void BattlezoneInputPolling()
     {
@@ -353,11 +431,11 @@ internal static class ArcadeChecks
     private static void MenuNavigation()
     {
         string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "mooncrst", "bzone", "falconz", "defender",
-            "scramble", "centiped", "frogger", "dkong", "galaga", "zaxxon", "mspacman", "mpatrol", "dkongjr", "starwars",
+            "scramble", "astdelux", "centiped", "frogger", "dkong", "galaga", "tempest", "zaxxon", "mspacman", "mpatrol", "dkongjr", "starwars",
             "trackfld", "bombjack", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         var menu = new MenuCarousel(Cabinet.Games.Length, 0);
-        Check(menu.Selected == 0 && menu.GameAt(-2) == 25 && menu.GameAt(2) == 2 &&
+        Check(menu.Selected == 0 && menu.GameAt(-2) == order.Length - 2 && menu.GameAt(2) == 2 &&
             MenuCarousel.VisibleCount == 5, "menu opens on the first game with two neighbours on each side");
         menu.Update(Controls.Right, 0);
         menu.Update(Controls.Right, 0.025);
@@ -370,7 +448,7 @@ internal static class ArcadeChecks
         menu.CentreOn(0, 1);
         menu.Update(Controls.Left, 1);
         menu.Update(Controls.None, 1.3);
-        Check(menu.Selected == 26, "left from the first game wraps to the last");
+        Check(menu.Selected == order.Length - 1, "left from the first game wraps to the last");
         menu.Update(Controls.Right, 1.4);
         menu.Update(Controls.None, 1.7);
         Check(menu.Selected == 0, "right from the last game wraps to the first");
@@ -682,6 +760,7 @@ internal static class ArcadeChecks
                 expectedPixel = 0xff000000;
                 break;
             case "asteroid":
+            case "astdelux":
                 byte[] loadVectors = [0xa2, 0, 0xbd, 0, 0x50, 0x9d, 0, 0x40, 0xe8, 0xe0, 10, 0xd0, 0xf5,
                     0x8d, 0, 0x30, 0x4c, 0x13, 0x68];
                 loadVectors.CopyTo(roms["maincpu"], 0x6803);
@@ -702,6 +781,11 @@ internal static class ArcadeChecks
                 prom[0xbc] = 8;
                 prom[0xae] = prom[0xb8] = 11;
                 prom.AsSpan(0x80, 16).CopyTo(prom.AsSpan(0x90, 16));
+                expectedPixel = 0xff000000;
+                break;
+            case "tempest":
+                new byte[] { 0x4c, 0, 0x90 }.CopyTo(roms["maincpu"], 0x9000);
+                roms["maincpu"][0xdffd] = 0x90;
                 expectedPixel = 0xff000000;
                 break;
             case "kungfum":
@@ -766,9 +850,9 @@ internal static class ArcadeChecks
         Check(board.Pixels.Length == game.Width * game.Height, $"{game.Id} framebuffer dimensions");
         Check(board.Pixels[x] == expectedPixel, $"{game.Id} CPU-to-video write, got {board.Pixels[x]:X8}");
         Check(board.Audio.Length == (int)(48_000 / game.FrameRate), $"{game.Id} audio frame length");
-        if (game.Id == "asteroid")
+        if (game.Id is "asteroid" or "astdelux")
             Check(board.Pixels[300 * game.Width + 415] != 0xff000000,
-                "Asteroids draws a vector from the 6502-written display list");
+                $"{game.Title} draws a vector from the 6502-written display list");
         if (game.Id == "mpatrol")
         {
             ((IZ80Bus)board).WriteMemory(0xd001, 1);

@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for 27 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809 and 6808 CPU cores.
+Arcade is a desktop emulator for 29 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809 and 6808 CPU cores.
 
 ## Getting started
 
@@ -40,10 +40,12 @@ To add a game to the menu, put its definition in release order in `Cabinet.Games
 - [Phoenix](ROMs/falconz/README.md)
 - [Defender](ROMs/defender/README.md)
 - [Scramble](ROMs/scramble/README.md)
+- [Asteroids Deluxe](ROMs/astdelux/README.md)
 - [Centipede](ROMs/centiped/README.md)
 - [Frogger](ROMs/frogger/README.md)
 - [Donkey Kong](ROMs/dkong/README.md)
 - [Galaga](ROMs/galaga/README.md)
+- [Tempest](ROMs/tempest/README.md)
 - [Zaxxon](ROMs/zaxxon/README.md)
 - [Ms. Pac-Man](ROMs/mspacman/README.md)
 - [Moon Patrol](ROMs/mpatrol/README.md)
@@ -86,6 +88,8 @@ Arcade saves each game's scores and ranking tables automatically. Names are save
 Use a joystick's stick or directional hat to scroll left and right in the menu and to move in games. Press its first button to launch the highlighted game. Its first three buttons act as `Z`, `X`, and `C`. On an SDL-mapped gamepad, use the left stick or D-pad to move and the bottom, right, and left face buttons for those actions. Use the keyboard for coin and player start.
 
 Arkanoid uses left and right to turn the spinner. The farther you tilt the analog stick, the faster the spinner turns. In Commando, use Z to fire and X to throw grenades. In Bomb Jack, use Z to jump. In Phoenix, use Z to fire and X to raise the shield. In Asteroids, use Left and Right to rotate, Z to fire, Up or X to thrust, and C for hyperspace.
+
+In Asteroids Deluxe, use Left and Right to rotate, Z to fire, Up or X to thrust, and C for shields. In Tempest, move the mouse horizontally, use Left and Right, or tilt the analog stick to turn the spinner. Fire with Z or left click and use the Superzapper with X or right click.
 
 In Lunar Lander, use Left and Right to rotate, Up or Z to thrust, X to abort, and C or 2 to select the mission. Pushing an analog stick up varies the thrust. In Battlezone, use Up and Down to drive, Left and Right to turn, and Z to fire. Both games use 1 to start after inserting the required coins.
 
