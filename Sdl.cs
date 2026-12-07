@@ -397,7 +397,7 @@ internal sealed unsafe partial class Sdl : IDisposable
             throw Error("SDL scanline blending");
         try
         {
-            if (!SDL_SetRenderDrawColor(renderer, 0, 0, 0, 90) ||
+            if (!SDL_SetRenderDrawColor(renderer, 0, 0, 0, 63) ||
                 !SDL_RenderFillRects(renderer, lines, count))
                 throw Error("SDL scanlines");
         }
