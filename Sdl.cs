@@ -104,7 +104,32 @@ internal sealed unsafe partial class Sdl : IDisposable
         }
         if (joysticksChanged)
             FindJoystick();
+
+        bool showCursor = SDL_GetMouseFocus() != window;
+        if (SDL_CursorVisible() != showCursor)
+        {
+            bool changed = showCursor ? SDL_ShowCursor() : SDL_HideCursor();
+            if (!changed) throw Error("SDL mouse cursor");
+        }
+
         return true;
+    }
+
+    public MouseInput GetMouseInput(GameDefinition? game)
+    {
+        _ = SDL_GetRelativeMouseState(out float dx, out float dy);
+        if (game?.UsesMouse != true || SDL_GetMouseFocus() != window ||
+            !SDL_GetWindowSize(window, out int width, out int height) || width <= 0 || height <= 0)
+            return default;
+
+        uint buttons = SDL_GetMouseState(out float x, out float y);
+        float aspect = game.DisplayAspect ?? (game.Rotation is 90 or 270
+            ? (float)game.Height / game.Width : (float)game.Width / game.Height);
+        float viewportWidth = Math.Min(width, height * aspect);
+        float viewportHeight = viewportWidth / aspect;
+        x = (x - (width - viewportWidth) / 2) / viewportWidth;
+        y = (y - (height - viewportHeight) / 2) / viewportHeight;
+        return new(x, y, dx, dy, dx != 0 || dy != 0, (buttons & 1) != 0, (buttons & 4) != 0);
     }
 
     public uint Keys()
@@ -141,6 +166,15 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (KeyDown(KeyU)) keys |= (uint)Controls.Player3Fire;
         if (KeyDown(KeyO)) keys |= (uint)Controls.Player3Fire2;
         return keys;
+    }
+
+    public (byte In0, byte In1) TrackFieldPlayers()
+    {
+        byte* state = SDL_GetKeyboardState(out int count);
+        int Pin(int scancode, int bit) => scancode < count && state[scancode] != 0 ? bit : 0;
+        return ((byte)~(Pin(32, 8) | Pin(KeyG, 0x10) | Pin(11, 0x20) | Pin(KeyF, 0x40)),
+            (byte)~(Pin(KeyO, 1) | Pin(28, 2) | Pin(KeyU, 4) | Pin(33, 8)
+                | Pin(17, 0x10) | Pin(16, 0x20) | Pin(5, 0x40)));
     }
 
     public (bool Advance, bool Manual, bool ResetScore) DefenderServiceButtons()
@@ -498,7 +532,11 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (backdrop != 0) SDL_DestroyTexture(backdrop);
         if (texture != 0) SDL_DestroyTexture(texture);
         if (renderer != 0) SDL_DestroyRenderer(renderer);
-        if (window != 0) SDL_DestroyWindow(window);
+        if (window != 0)
+        {
+            SDL_ShowCursor();
+            SDL_DestroyWindow(window);
+        }
         SDL_Quit();
         audio = texture = backdrop = renderer = window = 0;
     }
@@ -525,6 +563,13 @@ internal sealed unsafe partial class Sdl : IDisposable
     [DllImport(Library)] private static extern void SDL_DestroyRenderer(nint renderer);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_PollEvent(SdlEvent* data);
     [DllImport(Library)] private static extern byte* SDL_GetKeyboardState(out int count);
+    [DllImport(Library)] private static extern nint SDL_GetMouseFocus();
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_CursorVisible();
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_ShowCursor();
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_HideCursor();
+    [DllImport(Library)] private static extern uint SDL_GetMouseState(out float x, out float y);
+    [DllImport(Library)] private static extern uint SDL_GetRelativeMouseState(out float x, out float y);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool SDL_GetWindowSize(nint window, out int width, out int height);
     [DllImport(Library)] private static extern uint* SDL_GetJoysticks(out int count);
     [DllImport(Library)] private static extern void SDL_free(void* memory);
     [DllImport(Library)] private static extern nint SDL_OpenJoystick(uint id);

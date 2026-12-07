@@ -278,15 +278,15 @@ internal static class ArcadeChecks
     private static void MenuNavigation()
     {
         string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "mooncrst", "bzone", "falconz", "defender",
-            "scramble", "frogger", "dkong", "galaga", "zaxxon", "mspacman", "mpatrol", "dkongjr", "bombjack",
-            "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
+            "scramble", "centiped", "frogger", "dkong", "galaga", "zaxxon", "mspacman", "mpatrol", "dkongjr", "starwars",
+            "trackfld", "bombjack", "1942", "kungfum", "commando", "arkanoid", "bublbobl", "rampage"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
         Check(MenuBanners.Columns == 3 && MenuBanners.Rows == 9, "menu reserves three columns and nine rows");
         Check(MenuBanners.Width == 400 && MenuBanners.Height == 78, "menu preserves banner size");
         Check(Move(0, Sdl.Right) == 1 && Move(1, Sdl.Right) == 2 && Move(2, Sdl.Left) == 1,
             "menu moves across all three columns");
         Check(Move(1, Sdl.Down) == 4 && Move(4, Sdl.Up) == 1, "menu moves within a column");
-        Check(Move(1, Sdl.Up) == 22 && Move(22, Sdl.Down) == 1, "menu wraps at the last populated row");
+        Check(Move(1, Sdl.Up) == 25 && Move(25, Sdl.Down) == 1, "menu wraps at the last populated row");
         Check(Move(3, Sdl.Left) == 3 && Move(2, Sdl.Right) == 2, "menu stays within the row at horizontal edges");
         Check(Cabinet.MoveMenuSelection(16, 17, 1u << Sdl.Right) == 16 &&
             Cabinet.MoveMenuSelection(2, 17, 1u << Sdl.Up) == 14, "menu skips empty slots in a partial row");
@@ -626,6 +626,37 @@ internal static class ArcadeChecks
                 roms["maincpu"][0] = 0x76;
                 expectedPixel = 0xff000000;
                 break;
+            case "centiped":
+                new byte[] { 0x4c, 0x00, 0x20 }.CopyTo(roms["maincpu"], 0x2000);
+                roms["maincpu"][0x3ffd] = 0x20;
+                expectedPixel = 0xff000000;
+                break;
+            case "trackfld":
+                roms["maincpu"][0x6000] = 0x20 ^ 0x22;
+                roms["maincpu"][0x6001] = 0xfe;
+                roms["maincpu"][0xfffe] = 0x60;
+                roms["audiocpu"][0] = 0x76;
+                roms["gfx1"][64] = 0x84;
+                roms["gfx1"][roms["gfx1"].Length / 2 + 64] = 0x21;
+                roms["proms"][1] = 0x3f;
+                roms["proms"][2] = 0x07;
+                roms["proms"][4] = 0xc0;
+                roms["proms"][0x10] = 0x38;
+                roms["proms"][0x21] = 1;
+                roms["proms"][0x22] = 2;
+                roms["proms"][0x24] = 3;
+                roms["proms"][0x28] = 4;
+                expectedPixel = 0xff00ff00;
+                break;
+            case "starwars":
+                foreach (string region in new[] { "136021.206", "136021.208" })
+                {
+                    roms[region][0] = 0x20;
+                    roms[region][1] = 0xfe;
+                    roms[region][0x1ffe] = 0xe0;
+                }
+                expectedPixel = 0xff000000;
+                break;
             case "defender":
                 new byte[] { 0x86, 7, 0xb7, 0xc0, 1, 0x86, 0x10, 0xb7, 6, 7, 0x20, 0xfe }
                     .CopyTo(roms["maincpu"], 0);
@@ -650,6 +681,23 @@ internal static class ArcadeChecks
             ((IZ80Bus)board).WriteMemory(0xd001, 1);
             board.RunFrame(Controls.None);
             Check(board.Pixels[^(x + 1)] == expectedPixel, "Moon Patrol flips the score panel within the visible raster");
+        }
+
+        if (game.Id == "trackfld")
+        {
+            var bus = (IMc6809Bus)board;
+            Check((bus.ReadMemory(0x1281) & 7) == 3, "Track & Field Z presses Left");
+            bus.WriteMemory(0x1800, 0x40);
+            bus.WriteMemory(0x1801, 161);
+            bus.WriteMemory(0x1c00, 65);
+            bus.WriteMemory(0x1c01, 1);
+            board.RunFrame(Controls.Fire3);
+            Check(board.Pixels.AsSpan(64 * game.Width + 64, 5)
+                .SequenceEqual([0xffffff00u, 0xffff0000u, 0xff000000u, 0xff0000f5u, 0xff00ff00u]),
+                "Track & Field decodes all four sprite planes and draws opaque black outlines");
+            Check((bus.ReadMemory(0x1281) & 7) == 6, "Track & Field C presses Right");
+            board.RunFrame(Controls.Fire2);
+            Check((bus.ReadMemory(0x1281) & 7) == 5, "Track & Field X presses Set");
         }
 
         void PutTile(ushort address)

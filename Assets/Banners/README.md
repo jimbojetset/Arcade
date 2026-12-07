@@ -59,3 +59,12 @@ Both banners use a crop of the original Atari upright marquee with a gameplay fr
 
 - [Lunar Lander marquee](https://gamesdb.launchbox-app.com/games/images/12174-lunar-lander)
 - [Battlezone marquee](https://gamesdb.launchbox-app.com/games/images/34076-battlezone)
+
+## Centipede, Star Wars and Track & Field
+
+Each banner combines the original cabinet lettering with a gameplay frame
+captured from Arcade.
+
+- [Centipede upright marquee](https://www.phoenixarcade.com/products/centipede/centipede-usa-marquee)
+- [Atari Star Wars upright marquee](https://www.arcadeshop.com/i/814/star-wars-marquee-overlay.htm)
+- [Track & Field Centuri marquee](https://www.centuri.net/tracknfield.htm)

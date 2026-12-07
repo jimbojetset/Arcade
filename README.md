@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for 24 games, built with .NET 10 and SDL 3 using shared Z80, 6502 and 6809 CPU cores.
+Arcade is a desktop emulator for 27 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809 and 6808 CPU cores.
 
 ## Getting started
 
@@ -33,9 +33,10 @@ The menu has three columns and room for nine rows. It reads left to right, then 
 | [Space Invaders](ROMs/invaders/README.md) | [Lunar Lander](ROMs/llander/README.md) | [Galaxian](ROMs/galaxian/README.md) |
 | [Asteroids](ROMs/asteroid/README.md) | [Pac-Man](ROMs/pacman/README.md) | [Moon Cresta](ROMs/mooncrst/README.md) |
 | [Battlezone](ROMs/bzone/README.md) | [Phoenix](ROMs/falconz/README.md) | [Defender](ROMs/defender/README.md) |
-| [Scramble](ROMs/scramble/README.md) | [Frogger](ROMs/frogger/README.md) | [Donkey Kong](ROMs/dkong/README.md) |
-| [Galaga](ROMs/galaga/README.md) | [Zaxxon](ROMs/zaxxon/README.md) | [Ms. Pac-Man](ROMs/mspacman/README.md) |
-| [Moon Patrol](ROMs/mpatrol/README.md) | [Donkey Kong Jr.](ROMs/dkongjr/README.md) | [Bomb Jack](ROMs/bombjack/README.md) |
+| [Scramble](ROMs/scramble/README.md) | [Centipede](ROMs/centiped/README.md) | [Frogger](ROMs/frogger/README.md) |
+| [Donkey Kong](ROMs/dkong/README.md) | [Galaga](ROMs/galaga/README.md) | [Zaxxon](ROMs/zaxxon/README.md) |
+| [Ms. Pac-Man](ROMs/mspacman/README.md) | [Moon Patrol](ROMs/mpatrol/README.md) | [Donkey Kong Jr.](ROMs/dkongjr/README.md) |
+| [Star Wars](ROMs/starwars/README.md) | [Track & Field](ROMs/trackfld/README.md) | [Bomb Jack](ROMs/bombjack/README.md) |
 | [1942](ROMs/1942/README.md) | [Kung-Fu Master](ROMs/kungfum/README.md) | [Commando](ROMs/commando/README.md) |
 | [Arkanoid](ROMs/arkanoid/README.md) | [Bubble Bobble](ROMs/bublbobl/README.md) | [Rampage](ROMs/rampage/README.md) |
 
@@ -69,6 +70,8 @@ Arkanoid uses left and right to turn the spinner. The farther you tilt the analo
 In Lunar Lander, use Left and Right to rotate, Up or Z to thrust, X to abort, and C or 2 to select the mission. Pushing an analog stick up varies the thrust. In Battlezone, use Up and Down to drive, Left and Right to turn, and Z to fire. Both games use 1 to start after inserting the required coins.
 
 Bubble Bobble and Rampage also take player-two input on **WASD** and **F/G**. In Rampage, player three uses **IJKL** and **U/O**. In Rampage, Player 1 punches with Z and jumps with X. After inserting a coin, press 1 or X to start as George. Other players join with their jump button. [Defender controls and ROM setup](ROMs/defender/README.md)
+
+In Centipede, the mouse acts as the trackball and left click or **Z** fires. In Star Wars, move the mouse to aim with inverted Y. Click either mouse button or press **Z** to fire, and use **X/C** or **1/2** for the thumb buttons. In Track & Field, **Z** is Left, **C** is Right, and **X** is Set. Alternate **Z/C** to run and press **X** to jump or throw. [Track & Field multiplayer controls](ROMs/trackfld/README.md)
 
 F1 pauses the game and opens its DIP switches. Use the on-screen arrows to change a setting. Press F1 again or close that window to apply the settings and restart the game. Returning to the Arcade menu or quitting restores the default switch settings for the next launch.
 

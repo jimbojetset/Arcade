@@ -1,0 +1,393 @@
+using Arcade.CPU;
+using Arcade.StarWars.Hardware;
+
+namespace Arcade.StarWars;
+
+public sealed class StarWarsMachine
+{
+    public const int MainIrqPeriodCycles = 6144;
+
+    private int _cyclesUntilMainIrq = MainIrqPeriodCycles;
+    private byte _soundCommand;
+    private bool _soundCommandPending;
+    private byte _soundResponse;
+    private bool _soundResponsePending;
+    private int _selectedAdcChannel;
+    private long mainCycles, soundCycles, targetCycles;
+
+    public StarWarsMachine()
+    {
+        MainCpu = new Mc6809(MainMemory.AddressSpace);
+        SoundCpu = new Mc6809(SoundMemory.AddressSpace);
+        Mathbox = new StarWarsMathbox(MainMemory.AddressSpace);
+        VectorGenerator = new AtariStarWarsAvg(MainMemory.AddressSpace);
+        Audio = new StarWarsAudio();
+
+        SoundRiot.IrqChanged = asserted => SoundCpu.IrqLine = asserted;
+        SoundRiot.PortAOutputChanged = WriteSpeechControl;
+        SoundRiot.PortBOutputChanged = (output, _) => Audio.Speech.SetDataBus(output);
+        SoundRiot.PortAInput = 0x10;
+        Mathbox.SetPrngReset(true);
+
+        MapMainBoard();
+        MapSoundBoard();
+        UpdateSoundHandshake();
+    }
+
+    public StarWarsMainMemory MainMemory { get; } = new();
+    public StarWarsSoundMemory SoundMemory { get; } = new();
+    public Mos6532 SoundRiot { get; } = new();
+    public StarWarsMathbox Mathbox { get; }
+    public AtariStarWarsAvg VectorGenerator { get; }
+    public StarWarsAudio Audio { get; }
+    public Mc6809 MainCpu { get; }
+    public Mc6809 SoundCpu { get; }
+
+    public byte Input0 { get; set; } = 0xdf;
+    public byte Input1 { get; set; } = 0x34;
+    public byte DipSwitch0 { get; set; } = 0x98;
+    public byte DipSwitch1 { get; set; } = 0x02;
+    public byte AdcData { get; set; } = 0x80;
+    public byte YokePitch { get; set; } = 0x80;
+    public byte YokeYaw { get; set; } = 0x80;
+    public bool MainIrqAsserted { get; private set; }
+    public bool SoundCommandPending => _soundCommandPending;
+    public bool SoundResponsePending => _soundResponsePending;
+
+    public bool LeftCoinPressed
+    {
+        get => IsActiveLow(Input0, 0x02);
+        set => Input0 = SetActiveLow(Input0, 0x02, value);
+    }
+
+    public bool RightCoinPressed
+    {
+        get => IsActiveLow(Input0, 0x01);
+        set => Input0 = SetActiveLow(Input0, 0x01, value);
+    }
+
+    public bool AuxiliaryCoinPressed
+    {
+        get => IsActiveLow(Input0, 0x04);
+        set => Input0 = SetActiveLow(Input0, 0x04, value);
+    }
+
+    public bool TiltPressed
+    {
+        get => IsActiveLow(Input0, 0x08);
+        set => Input0 = SetActiveLow(Input0, 0x08, value);
+    }
+
+    public bool SelfTestEnabled
+    {
+        get => IsActiveLow(Input0, 0x10);
+        set => Input0 = SetActiveLow(Input0, 0x10, value);
+    }
+
+    public bool LeftTriggerPressed
+    {
+        get => IsActiveLow(Input0, 0x80);
+        set => Input0 = SetActiveLow(Input0, 0x80, value);
+    }
+
+    public bool RightTriggerPressed
+    {
+        get => IsActiveLow(Input1, 0x20);
+        set => Input1 = SetActiveLow(Input1, 0x20, value);
+    }
+
+    public bool LeftThumbPressed
+    {
+        get => IsActiveLow(Input1, 0x10);
+        set => Input1 = SetActiveLow(Input1, 0x10, value);
+    }
+
+    public bool RightThumbPressed
+    {
+        get => IsActiveLow(Input0, 0x40);
+        set => Input0 = SetActiveLow(Input0, 0x40, value);
+    }
+
+    public bool DiagnosticStepPressed
+    {
+        get => IsActiveLow(Input1, 0x04);
+        set => Input1 = SetActiveLow(Input1, 0x04, value);
+    }
+
+    public void LoadRomImages(IReadOnlyDictionary<string, byte[]> images)
+    {
+        ArgumentNullException.ThrowIfNull(images);
+        LoadRomImages(fileName => images.TryGetValue(fileName, out byte[]? image)
+            ? image
+            : throw new FileNotFoundException($"Missing ROM '{fileName}'.", fileName));
+    }
+
+    private void LoadRomImages(Func<string, byte[]> readImage)
+    {
+        byte[] ReadRom(string fileName, int expectedLength)
+        {
+            byte[] data = readImage(fileName);
+            if (data.Length != expectedLength)
+            {
+                throw new InvalidDataException(
+                    $"ROM '{fileName}' is {data.Length} bytes; expected {expectedLength} bytes.");
+            }
+
+            return data;
+        }
+
+        byte[] bankedRom = ReadRom("136021.214", 0x4000);
+        MainMemory.LoadBankedRom(0, bankedRom.AsSpan(0x0000, 0x2000));
+        MainMemory.LoadBankedRom(1, bankedRom.AsSpan(0x2000, 0x2000));
+        MainMemory.LoadFixedRom(0x8000, ReadRom("136021.102", 0x2000));
+        MainMemory.LoadFixedRom(0xa000, ReadRom("136021.203", 0x2000));
+        MainMemory.LoadFixedRom(0xc000, ReadRom("136021.104", 0x2000));
+        MainMemory.LoadFixedRom(0xe000, ReadRom("136021.206", 0x2000));
+        MainMemory.LoadVectorRom(ReadRom("136021.105", 0x1000));
+
+        byte[] soundRom0 = ReadRom("136021.107", 0x2000);
+        byte[] soundRom1 = ReadRom("136021.208", 0x2000);
+        SoundMemory.LoadRom(0x4000, soundRom0);
+        SoundMemory.LoadRom(0xc000, soundRom0);
+        SoundMemory.LoadRom(0x6000, soundRom1);
+        SoundMemory.LoadRom(0xe000, soundRom1);
+
+        Mathbox.LoadMicrocode(
+            ReadRom("136021.110", 0x0400),
+            ReadRom("136021.111", 0x0400),
+            ReadRom("136021.112", 0x0400),
+            ReadRom("136021.113", 0x0400));
+        VectorGenerator.LoadStateProm(ReadRom("136021-105.1l", 0x0100));
+    }
+
+    public void Reset()
+    {
+        MainMemory.SelectedRomBank = 0;
+        MainMemory.Novram.Recall();
+        _selectedAdcChannel = 0;
+        _cyclesUntilMainIrq = MainIrqPeriodCycles;
+        SetMainIrq(false);
+        Mathbox.Reset();
+        VectorGenerator.Reset();
+        Audio.Reset();
+
+        _soundCommand = 0;
+        _soundCommandPending = false;
+        _soundResponse = 0;
+        _soundResponsePending = false;
+
+        SoundCpu.IrqLine = false;
+        SoundCpu.FirqLine = false;
+        SoundCpu.NmiLine = false;
+        SoundRiot.Reset();
+        SoundRiot.PortAInput = 0x10;
+        UpdateSoundHandshake();
+        UpdateSpeechBus();
+
+        MainCpu.Reset();
+        SoundCpu.Reset();
+        mainCycles = soundCycles = targetCycles = 0;
+    }
+
+    public int StepMainCpu()
+    {
+        int cycles = MainCpu.Step();
+        mainCycles += cycles;
+        Mathbox.TickCpuCycles(cycles);
+        VectorGenerator.TickCpuCycles(cycles);
+        _cyclesUntilMainIrq -= cycles;
+        while (_cyclesUntilMainIrq <= 0)
+        {
+            _cyclesUntilMainIrq += MainIrqPeriodCycles;
+            SetMainIrq(true);
+        }
+
+        return cycles;
+    }
+
+    public int StepSoundCpu()
+    {
+        int cycles = SoundCpu.Step();
+        soundCycles += cycles;
+        SoundRiot.Tick(cycles);
+        Audio.TickCpuCycles(cycles);
+        UpdateSpeechBus();
+        return cycles;
+    }
+
+    public void RunCpuCycles(int cycles)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(cycles);
+
+        targetCycles += cycles;
+        while (mainCycles < targetCycles || soundCycles < targetCycles)
+        {
+            if (mainCycles < targetCycles && (soundCycles >= targetCycles || mainCycles <= soundCycles))
+            {
+                StepMainCpu();
+            }
+            else
+            {
+                StepSoundCpu();
+            }
+        }
+    }
+
+    private void MapMainBoard()
+    {
+        MainMemory.MapHardwareRead(0x4300, 0x431f, _ => Input0);
+        MainMemory.MapHardwareRead(0x4320, 0x433f, _ => ReadInput1());
+        MainMemory.MapHardwareRead(0x4340, 0x435f, _ => DipSwitch0);
+        MainMemory.MapHardwareRead(0x4360, 0x437f, _ => DipSwitch1);
+        MainMemory.MapHardwareRead(0x4380, 0x439f, _ => ReadAdc());
+        MainMemory.MapHardwareRead(0x4400, 0x4400, _ => ReadSoundResponse());
+        MainMemory.MapHardwareWrite(0x4400, 0x4400, (_, value) => WriteSoundCommand(value));
+        MainMemory.MapHardwareRead(0x4401, 0x4401, _ => ReadSoundStatus());
+
+        MainMemory.MapHardwareWrite(0x4600, 0x461f, (_, _) => VectorGenerator.Go());
+        MainMemory.MapHardwareWrite(0x4620, 0x463f, (_, _) => VectorGenerator.ResetGenerator());
+
+        MainMemory.MapHardwareRead(0x4700, 0x4707, address => Mathbox.ReadRegister(address - 0x4700));
+        MainMemory.MapHardwareWrite(0x4700, 0x4707, (address, value) =>
+            Mathbox.WriteRegister(address - 0x4700, value));
+
+        MainMemory.MapHardwareWrite(0x4660, 0x467f, (_, _) => SetMainIrq(false));
+        MainMemory.MapHardwareWrite(0x4680, 0x469f, WriteMainOutputLatch);
+        MainMemory.MapHardwareWrite(0x46a0, 0x46bf, (_, _) =>
+        {
+            MainMemory.Novram.SetStoreLine(false);
+            MainMemory.Novram.SetStoreLine(true);
+            MainMemory.Novram.SetStoreLine(false);
+        });
+        MainMemory.MapHardwareWrite(0x46c0, 0x46c3, (address, _) =>
+            _selectedAdcChannel = address & 0x03);
+        MainMemory.MapHardwareWrite(0x46e0, 0x46e0, (_, _) => ResetSoundBoard());
+    }
+
+    private void MapSoundBoard()
+    {
+        SoundMemory.MapMainLatchWrite(WriteSoundResponse);
+        SoundMemory.MapSoundLatchRead(ReadSoundCommand);
+        SoundMemory.MapRiot(SoundRiot);
+        SoundMemory.MapPokeyWrite(WritePokey);
+    }
+
+    private byte ReadSoundResponse()
+    {
+        _soundResponsePending = false;
+        UpdateSoundHandshake();
+        return _soundResponse;
+    }
+
+    private void WriteSoundCommand(byte value)
+    {
+        _soundCommand = value;
+        _soundCommandPending = true;
+        UpdateSoundHandshake();
+    }
+
+    private byte ReadSoundCommand()
+    {
+        _soundCommandPending = false;
+        UpdateSoundHandshake();
+        return _soundCommand;
+    }
+
+    private void WriteSoundResponse(byte value)
+    {
+        _soundResponse = value;
+        _soundResponsePending = true;
+        UpdateSoundHandshake();
+    }
+
+    private byte ReadSoundStatus() =>
+        (byte)((_soundCommandPending ? 0x80 : 0) | (_soundResponsePending ? 0x40 : 0));
+
+    private byte ReadInput1() =>
+        (byte)((Input1 & 0x3f)
+            | (VectorGenerator.Done ? 0x40 : 0)
+            | (Mathbox.IsBusy ? 0x80 : 0));
+
+    private byte ReadAdc() => _selectedAdcChannel switch
+    {
+        0 => YokePitch,
+        1 => YokeYaw,
+        2 => 0,
+        _ => AdcData
+    };
+
+    private void UpdateSoundHandshake()
+    {
+        SoundRiot.SetPortAInputBit(6, _soundResponsePending);
+        SoundRiot.SetPortAInputBit(7, _soundCommandPending);
+    }
+
+    private void WriteMainOutputLatch(ushort address, byte value)
+    {
+        int output = (address - 0x4680) & 0x07;
+        bool high = (value & 0x80) != 0;
+
+        if (output == 4)
+        {
+            MainMemory.SelectedRomBank = high ? 1 : 0;
+        }
+        else if (output == 5)
+        {
+            Mathbox.SetPrngReset(!high);
+        }
+        else if (output == 7)
+        {
+            MainMemory.Novram.SetRecallLine(!high);
+        }
+    }
+
+    private void WritePokey(ushort address, byte value)
+    {
+        int offset = address - 0x1800;
+        int pokey = (offset >> 3) & 0x03;
+        int register = (offset & 0x07) | ((offset & 0x20) >> 2);
+        Audio.WritePokey(pokey, register, value);
+    }
+
+    private void WriteSpeechControl(byte output, byte direction)
+    {
+        bool writeQ = (direction & 0x01) == 0 || (output & 0x01) != 0;
+        bool readQ = (direction & 0x02) == 0 || (output & 0x02) != 0;
+        Audio.Speech.SetControlLines(writeQ, readQ);
+        UpdateSpeechBus();
+    }
+
+    private void UpdateSpeechBus()
+    {
+        SoundRiot.SetPortAInputBit(2, Audio.Speech.ReadyQ);
+        SoundRiot.PortBInput = Audio.Speech.DataBusOutput;
+    }
+
+    private void ResetSoundBoard()
+    {
+        _soundCommandPending = false;
+        _soundResponsePending = false;
+        UpdateSoundHandshake();
+
+        SoundCpu.IrqLine = false;
+        SoundCpu.FirqLine = false;
+        SoundCpu.NmiLine = false;
+        Audio.ResetChips();
+        SoundRiot.Reset();
+        SoundRiot.PortAInput = 0x10;
+        UpdateSoundHandshake();
+        UpdateSpeechBus();
+        SoundCpu.Reset();
+    }
+
+    private void SetMainIrq(bool asserted)
+    {
+        MainIrqAsserted = asserted;
+        MainCpu.IrqLine = asserted;
+    }
+
+    private static bool IsActiveLow(byte port, byte mask) => (port & mask) == 0;
+
+    private static byte SetActiveLow(byte port, byte mask, bool active) =>
+        active ? (byte)(port & ~mask) : (byte)(port | mask);
+}

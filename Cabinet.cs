@@ -64,6 +64,8 @@ internal readonly record struct StickInput(short X, short Y)
     }
 }
 
+internal readonly record struct MouseInput(float X, float Y, float DeltaX, float DeltaY, bool Moved, bool Left, bool Right);
+
 internal interface IGameBoard
 {
     uint[] Pixels { get; }
@@ -72,6 +74,7 @@ internal interface IGameBoard
     void SetDips(uint settings);
     void RunFrame(Controls controls);
     void RunFrame(Controls controls, StickInput stick) => RunFrame(controls | stick.Directions);
+    void RunFrame(Controls controls, StickInput stick, MouseInput mouse) => RunFrame(controls, stick);
 }
 
 internal sealed record GameDefinition(
@@ -81,6 +84,7 @@ internal sealed record GameDefinition(
 {
     public float? DisplayAspect { get; init; }
     public bool VectorDisplay { get; init; }
+    public bool UsesMouse { get; init; }
     public float DisplayScale { get; init; } = 1;
     public GameDefinition? AlternateRomSet { get; init; }
     public uint DefaultDips { get; init; }
@@ -107,6 +111,7 @@ internal static class Cabinet
         Phoenix.PhoenixBoard.Game,
         Defender.DefenderBoard.Game,
         Scramble.ScrambleBoard.Game,
+        Centipede.CentipedeBoard.Game,
         Frogger.FroggerBoard.Game,
         DonkeyKong.DonkeyKongBoard.Game,
         Galaga.GalagaBoard.Game,
@@ -114,6 +119,8 @@ internal static class Cabinet
         MsPacMan.MsPacManBoard.Game,
         MoonPatrol.MoonPatrolBoard.Game,
         DonkeyKongJr.DonkeyKongJrBoard.Game,
+        StarWars.StarWarsBoard.Game,
+        TrackField.TrackFieldBoard.Game,
         BombJack.BombJackBoard.Game,
         Capcom1942.Board1942.Game,
         KungFuMaster.KungFuMasterBoard.Game,
@@ -266,6 +273,7 @@ internal static class Cabinet
         {
             if (!sdl.PumpEvents())
                 break;
+            MouseInput mouse = sdl.GetMouseInput(board is null || paused || sdl.DipSwitchesOpen ? null : Games[selected]);
             uint keys = sdl.Keys();
             uint buttons = keys | (uint)sdl.JoystickControls(out StickInput stick);
             uint navigation = buttons | (uint)stick.Directions;
@@ -361,7 +369,12 @@ internal static class Cabinet
                         var (advance, manual, resetScore) = sdl.DefenderServiceButtons();
                         defender.SetServiceButtons(advance, manual, resetScore);
                     }
-                    board.RunFrame(input, stick);
+                    if (board is TrackField.TrackFieldBoard track)
+                    {
+                        var (in0, in1) = sdl.TrackFieldPlayers();
+                        track.SetExtraPlayers(in0, in1);
+                    }
+                    board.RunFrame(input, stick, mouse);
                     highScores?.Update();
                 }
                 sdl.DrawGame(Games[selected], board.Pixels, gamePaused, screenshot: Pressed(Sdl.Screenshot),
