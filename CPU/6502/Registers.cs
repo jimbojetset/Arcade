@@ -1,15 +1,3 @@
-// ============================================================================
-// Project:     BBC
-// File:        Registers.cs
-// Description: 6502 register set used by the BBC CPU core.
-// Author:      James Booth
-// Created:     2025
-// License:     GPL-2.0-only - See LICENSE in this directory
-// Copyright:   (c) 2024-2026 James Booth
-// Notice:      BBC Micro ROMs are property of their respective rights holders.
-//              This emulator is for educational purposes only.
-// ============================================================================
-
 namespace Arcade.CPU.Mos6502
 {
 

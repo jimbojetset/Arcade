@@ -1,16 +1,3 @@
-// ============================================================================
-// Project:     BBC
-// File:        CPU_6502.cs
-// Description: NMOS 6502 core for the BBC Micro, including IRQ/NMI stack
-//              semantics, page-cross timing, and common undocumented opcodes.
-// Author:      James Booth
-// Created:     2025
-// License:     GPL-2.0-only - See LICENSE in this directory
-// Copyright:   (c) 2024-2026 James Booth
-// Notice:      BBC Micro ROMs are property of their respective rights holders.
-//              This emulator is for educational purposes only.
-// ============================================================================
-
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
