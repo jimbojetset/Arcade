@@ -29,8 +29,8 @@ internal sealed partial class MissileCommandBoard
         DipSwitches =
         [
             new("Coinage", 3, [(0, "1 Coin / 1 Credit"), (1, "2 Coins / 1 Credit"), (2, "Free Play"), (3, "1 Coin / 2 Credits")]),
-            new("Right Coin Multiplier", 12, [(0, "1"), (4, "4"), (8, "5"), (12, "6")]),
-            new("Center Coin Multiplier", 16, [(0, "1"), (16, "2")]),
+            new("Right Coin Multiplier", 12, [(0, "x1"), (4, "x4"), (8, "x5"), (12, "x6")]),
+            new("Center Coin Multiplier", 16, [(0, "x1"), (16, "x2")]),
             new("Language", 0x60, [(0, "English"), (0x20, "French"), (0x40, "German"), (0x60, "Spanish")]),
             new("Starting Cities", 0x300, [(0x200, "4"), (0x100, "5"), (0x300, "6"), (0, "7")]),
             new("Bonus Credit for 4 Coins", 0x400, [(0, "On"), (0x400, "Off")]),

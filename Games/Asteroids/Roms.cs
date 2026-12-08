@@ -19,8 +19,8 @@ internal sealed partial class AsteroidsBoard
         [
             new("Language", 0x03, [(0, "English"), (1, "German"), (2, "French"), (3, "Spanish")]),
             new("Lives", 0x04, [(0x04, "3"), (0, "4")]),
-            new("Center Coin Multiplier", 0x08, [(0, "×1"), (0x08, "×2")]),
-            new("Right Coin Multiplier", 0x30, [(0, "×1"), (0x10, "×4"), (0x20, "×5"), (0x30, "×6")]),
+            new("Center Coin Multiplier", 0x08, [(0, "x1"), (0x08, "x2")]),
+            new("Right Coin Multiplier", 0x30, [(0, "x1"), (0x10, "x4"), (0x20, "x5"), (0x30, "x6")]),
             new("Coinage", 0xc0, [(0xc0, "2 Coins / 1 Credit"), (0x80, "1 Coin / 1 Credit"),
                 (0x40, "1 Coin / 2 Credits"), (0, "Free Play")]),
             DipSwitch.Toggle("Service Mode", 0x100),

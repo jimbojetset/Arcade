@@ -24,7 +24,7 @@ internal sealed partial class LunarLanderBoard
             DefaultDips = 0x80,
             DipSwitches =
             [
-                new("Right Coin Multiplier", 0x03, [(0, "×1"), (1, "×4"), (2, "×5"), (3, "×6")]),
+                new("Right Coin Multiplier", 0x03, [(0, "x1"), (1, "x4"), (2, "x5"), (3, "x6")]),
                 new("Language", 0x0c, [(0, "English"), (4, "French"), (8, "Spanish"), (0x0c, "German")]),
                 new("Coinage", 0x20, [(0, "Normal"), (0x20, "Free Play")]),
                 new("Fuel Units Per Coin", 0xd0, [(0, "450"), (0x40, "600"), (0x80, "750"), (0xc0, "900"),

@@ -36,8 +36,8 @@ internal sealed partial class TempestBoard
         [
             new("Coinage", 3, [(0, "1 Coin / 1 Credit"), (1, "2 Coins / 1 Credit"),
                 (2, "Free Play"), (3, "1 Coin / 2 Credits")]),
-            new("Right Coin Multiplier", 0x0c, [(0, "×1"), (4, "×4"), (8, "×5"), (12, "×6")]),
-            new("Left Coin Multiplier", 0x10, [(0, "×1"), (0x10, "×2")]),
+            new("Right Coin Multiplier", 0x0c, [(0, "x1"), (4, "x4"), (8, "x5"), (12, "x6")]),
+            new("Left Coin Multiplier", 0x10, [(0, "x1"), (0x10, "x2")]),
             new("Bonus Coins", 0xe0, [(0, "None"), (0x20, "1 each 2"), (0x40, "1 each 4 (+ Demo)"),
                 (0x60, "2 each 4 (+ Demo)"), (0x80, "1 each 5"), (0xa0, "1 each 3"),
                 (0xc0, "Freeze Mode"), (0xe0, "Freeze Mode (alternate)")]),
