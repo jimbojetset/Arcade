@@ -16,6 +16,7 @@ internal static class ArcadeChecks
             DrawTile(game);
         RicohCpuAndVsBoard();
         DipSwitchWiring();
+        DipSwitchFiles();
         AtariVectorBoardWiring();
         AtariEaromAndInputs();
         MissileCommandPixelBus();
@@ -688,6 +689,34 @@ internal static class ArcadeChecks
             region => region.Key, region => new byte[region.Max(chip => chip.Offset + chip.Length)]);
 
     private static GameDefinition Game(string id) => Cabinet.Games.Single(game => game.Id == id);
+
+    private static void DipSwitchFiles()
+    {
+        var folder = Directory.CreateTempSubdirectory("arcade-dips-");
+        try
+        {
+            var pacman = Game("pacman");
+            var galaga = Game("galaga");
+            var coinage = galaga.DipSwitches.Single(setting => setting.Name == "Coinage");
+            uint freePlay = galaga.DefaultDips & ~coinage.Mask;
+
+            Check(DipSwitchSave.Load(galaga, folder.FullName) is null, "DIP persistence is off by default");
+            Check(DipSwitchSave.Save(galaga, freePlay, folder.FullName) &&
+                DipSwitchSave.Load(galaga, folder.FullName) == freePlay, "Galaga restores saved Free Play switches");
+            Check(DipSwitchSave.Load(pacman, folder.FullName) is null, "DIP settings are saved per game");
+            Check(DipSwitchSave.Save(pacman, pacman.DefaultDips, folder.FullName) &&
+                DipSwitchSave.Load(pacman, folder.FullName) == pacman.DefaultDips,
+                "remembering factory defaults still records the opt-in");
+            Check(DipSwitchSave.Save(galaga, null, folder.FullName) &&
+                DipSwitchSave.Load(galaga, folder.FullName) is null &&
+                DipSwitchSave.Load(pacman, folder.FullName) == pacman.DefaultDips,
+                "turning off DIP persistence forgets only that game's settings");
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
 
     private static void DipSwitchWiring()
     {

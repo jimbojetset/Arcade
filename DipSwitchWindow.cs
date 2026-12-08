@@ -10,19 +10,23 @@ internal sealed unsafe partial class Sdl
     private nint dipWindow, dipRenderer;
     private uint dipWindowId;
     private GameDefinition? dipGame;
+    private int dipRow;
 
     public bool DipSwitchesOpen => dipWindow != 0;
     public bool DipSwitchAction { get; private set; }
     public uint DipSettings { get; private set; }
+    public bool RememberDipSettings { get; private set; }
 
-    public void OpenDipSwitches(GameDefinition game, uint settings)
+    public void OpenDipSwitches(GameDefinition game, uint settings, bool remember = false)
     {
-        int height = FirstDipRow + game.DipSwitches.Length * DipRowHeight + 38;
+        int height = FirstDipRow + (game.DipSwitches.Length + 1) * DipRowHeight + 46;
         if (!SDL_CreateWindowAndRenderer($"{game.Title} - DIP Switches", DipWidth, height, 0, out dipWindow, out dipRenderer))
             throw Error("SDL DIP switch window");
 
         dipGame = game;
         DipSettings = settings;
+        RememberDipSettings = remember;
+        dipRow = 0;
         dipWindowId = SDL_GetWindowID(dipWindow);
         SDL_SetWindowParent(dipWindow, window);
         SDL_SetWindowModal(dipWindow, true);
@@ -50,16 +54,28 @@ internal sealed unsafe partial class Sdl
         Text(24, 20, "DIP SWITCHES", 0xffe8b1, 2, dipRenderer);
         Fill(24, 49, DipWidth - 48, 1, 0x605147, dipRenderer);
 
-        for (int row = 0; row < game.DipSwitches.Length; row++)
+        for (int row = 0; row <= game.DipSwitches.Length; row++)
         {
-            DipSwitch setting = game.DipSwitches[row];
-            uint bits = DipSettings & setting.Mask;
-            string label = setting.Options(DipSettings).First(choice => choice.Bits == bits).Label;
+            string name, label;
+            bool changed;
+            if (row == game.DipSwitches.Length)
+            {
+                name = "Remember for this game";
+                label = RememberDipSettings ? "On" : "Off";
+                changed = RememberDipSettings;
+            }
+            else
+            {
+                DipSwitch setting = game.DipSwitches[row];
+                uint bits = DipSettings & setting.Mask;
+                name = setting.Name;
+                label = setting.Options(DipSettings).First(choice => choice.Bits == bits).Label;
+                changed = bits != (game.DefaultDips & setting.Mask);
+            }
             int y = FirstDipRow + row * DipRowHeight;
-            bool changed = bits != (game.DefaultDips & setting.Mask);
 
-            Fill(24, y, DipWidth - 48, 34, 0x211e2b, dipRenderer);
-            Text(36, y + 13, setting.Name, 0xe1d8eb, target: dipRenderer);
+            Fill(24, y, DipWidth - 48, 34, row == dipRow ? 0x44352fu : 0x211e2bu, dipRenderer);
+            Text(36, y + 13, name, 0xe1d8eb, target: dipRenderer);
             Fill(PreviousChoice, y, 38, 34, 0x393043, dipRenderer);
             Fill(264, y, NextChoice - 264, 34, 0x2e2838, dipRenderer);
             Fill(NextChoice, y, 38, 34, 0x393043, dipRenderer);
@@ -69,9 +85,23 @@ internal sealed unsafe partial class Sdl
                 changed ? 0xffdc86u : 0xf3ecf8u, target: dipRenderer);
         }
 
-        Text(24, FirstDipRow + game.DipSwitches.Length * DipRowHeight + 11,
-            "F1 or close to apply and restart. Esc returns to the Arcade menu.", 0xbdb0c9, target: dipRenderer);
+        int footerY = FirstDipRow + (game.DipSwitches.Length + 1) * DipRowHeight;
+        Text(24, footerY + 4, "Up/Down: Select   Left/Right: Change", 0xbdb0c9, target: dipRenderer);
+        Text(24, footerY + 20, "F1 / Top face: Apply and restart   Esc / Back: Arcade menu", 0xbdb0c9, target: dipRenderer);
         SDL_RenderPresent(dipRenderer);
+    }
+
+    public void NavigateDipSwitches(Controls pressed)
+    {
+        if (dipGame is not { } game) return;
+        if ((pressed & Controls.Up) != 0)
+            dipRow = Math.Max(0, dipRow - 1);
+        if ((pressed & Controls.Down) != 0)
+            dipRow = Math.Min(game.DipSwitches.Length, dipRow + 1);
+        if ((pressed & Controls.Left) != 0)
+            StepDipSwitch(game, -1);
+        else if ((pressed & Controls.Right) != 0)
+            StepDipSwitch(game, 1);
     }
 
     private void ClickDipSwitch(float windowX, float windowY)
@@ -82,14 +112,25 @@ internal sealed unsafe partial class Sdl
             return;
 
         int row = (int)(y - FirstDipRow) / DipRowHeight;
-        if (row >= game.DipSwitches.Length || (y - FirstDipRow) % DipRowHeight >= 34)
+        if (row > game.DipSwitches.Length || (y - FirstDipRow) % DipRowHeight >= 34)
             return;
 
-        DipSwitch setting = game.DipSwitches[row];
+        dipRow = row;
+        StepDipSwitch(game, x < PreviousChoice + 38 ? -1 : 1);
+    }
+
+    private void StepDipSwitch(GameDefinition game, int step)
+    {
+        if (dipRow == game.DipSwitches.Length)
+        {
+            RememberDipSettings = !RememberDipSettings;
+            return;
+        }
+
+        DipSwitch setting = game.DipSwitches[dipRow];
         var choices = setting.Options(DipSettings);
         uint bits = DipSettings & setting.Mask;
         int index = Array.FindIndex(choices, choice => choice.Bits == bits);
-        int step = x < PreviousChoice + 38 ? -1 : 1;
         var next = choices[(index + choices.Length + step) % choices.Length];
         DipSettings = (DipSettings & ~setting.Mask) | next.Bits;
     }

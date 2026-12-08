@@ -97,7 +97,21 @@ Arcade saves each game's scores and ranking tables automatically. Names are save
 | F5 | Rescan ROMs from the menu |
 | F6 | Toggle CRT scanlines |
 
-Use a joystick's stick or directional hat to scroll left and right in the menu and to move in games. Press its first button to launch the highlighted game. Its first three buttons act as `Z`, `X`, and `C`. On an SDL-mapped gamepad, use the left stick or D-pad to move and the bottom, right, and left face buttons for those actions. Use the keyboard for coin and player start.
+Use a joystick's stick or directional hat to browse the menu and move in games. Press its first button to launch the highlighted game. Its first three buttons act as `Z`, `X`, and `C`.
+
+An SDL-mapped gamepad can run the cabinet without a keyboard:
+
+| Gamepad input | Action |
+| --- | --- |
+| Left stick / D-pad | Browse, move, or navigate DIP switches |
+| Bottom, right, left face buttons | Launch with the bottom button. In games, these act as `Z`, `X`, and `C`. |
+| Left shoulder | Insert coin |
+| Start / Menu | Player 1 start |
+| Right shoulder | Player 2 start |
+| Left stick click | Pause or resume |
+| Right stick click | Mute or unmute |
+| Top face button | Open DIP switches or apply changes and restart |
+| Back / View | Return to the menu or quit from the menu |
 
 Arkanoid uses left and right to turn the spinner. The farther you tilt the analog stick, the faster the spinner turns. In Commando, use Z to fire and X to throw grenades. In Bomb Jack, use Z to jump. In Phoenix, use Z to fire and X to raise the shield. In Asteroids, use Left and Right to rotate, Z to fire, Up or X to thrust, and C for hyperspace.
 
@@ -113,6 +127,8 @@ In Missile Command, use the mouse or joystick to aim and **Z/X/C** to fire from 
 
 In Centipede, the mouse acts as the trackball and left click or **Z** fires. In Star Wars, move the mouse to aim with inverted Y. Click either mouse button or press **Z** to fire, and use **X/C** or **1/2** for the thumb buttons. In Track & Field, **Z** is Left, **C** is Right, and **X** is Set. Alternate **Z/C** to run and press **X** to jump or throw. [Track & Field multiplayer controls](ROMs/trackfld/README.md)
 
-F1 pauses the game and opens its DIP switches. Use the on-screen arrows to change a setting. Press F1 again or close that window to apply the settings and restart the game. Returning to the Arcade menu or quitting restores the default switch settings for the next launch.
+F1 or the gamepad's top face button pauses the game and opens its DIP switches. Use the on-screen arrows, arrow keys, D-pad, or left stick to change a setting. Press F1 or the top face button again, or close the window, to apply the settings and restart the game.
+
+Turn on **Remember for this game** before applying to keep those DIP settings when you return to the menu or restart Arcade. Each game saves its own settings under `Arcade/DipSwitches/` in your user application data directory. Turn the option off and apply to use the factory defaults the next time you launch that game.
 
 Screenshots go into `Screenshots/` under the folder you ran Arcade from. They capture the game viewport at its displayed size, including any scanlines and cabinet artwork. You can also capture a paused game.

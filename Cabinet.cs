@@ -275,6 +275,7 @@ internal static class Cabinet
         uint previous = 0;
         IGameBoard? board = null;
         uint dipSettings = 0;
+        uint? savedDips = null;
         HighScoreSave? highScores = null;
         bool paused = false, showScanlines = true;
         string? message = null;
@@ -297,7 +298,8 @@ internal static class Cabinet
         void StartSelectedGame()
         {
             GameDefinition game = Games[selected];
-            dipSettings = game.DefaultDips;
+            savedDips = DipSwitchSave.Load(game);
+            dipSettings = savedDips ?? game.DefaultDips;
             sdl.SetGame(game);
             StartBoard(runningGame!, gameRoms!);
         }
@@ -377,16 +379,23 @@ internal static class Cabinet
                 if (sdl.DipSwitchesOpen)
                 {
                     dipSettings = sdl.DipSettings;
+                    uint? rememberDips = sdl.RememberDipSettings ? dipSettings : null;
                     sdl.CloseDipSwitches();
                     StartBoard(runningGame!, gameRoms!);
+                    if (savedDips != rememberDips && DipSwitchSave.Save(game, rememberDips))
+                        savedDips = rememberDips;
                 }
                 else
                 {
-                    sdl.OpenDipSwitches(game, dipSettings);
+                    sdl.OpenDipSwitches(game, dipSettings, savedDips.HasValue);
                     sdl.ClearAudio();
                 }
             }
-            else if (!sdl.DipSwitchesOpen && Pressed(Sdl.Pause))
+            else if (sdl.DipSwitchesOpen)
+            {
+                sdl.NavigateDipSwitches((Controls)pressed);
+            }
+            else if (Pressed(Sdl.Pause))
             {
                 paused = !paused;
                 if (paused) sdl.ClearAudio();

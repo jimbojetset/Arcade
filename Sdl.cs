@@ -33,6 +33,8 @@ internal sealed unsafe partial class Sdl : IDisposable
     private int joystickAxes, joystickButtons;
     private bool joystickHasHat, pauseChord;
     private bool screenshotChord, relativeMouse;
+    private bool gamepadDipHeld, gamepadMuteHeld;
+    private uint gamepadShortcuts;
     private uint controlKeyPresses;
     private readonly TrackField.RunButtons trackRunButtons = new();
     private bool captureTrackRunKeys;
@@ -153,6 +155,14 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (joysticksChanged)
             FindJoystick();
 
+        gamepadShortcuts = 0;
+        if (GamepadDown(GamepadButton.Back)) gamepadShortcuts |= 1u << Escape;
+        if (GamepadDown(GamepadButton.LeftStick)) gamepadShortcuts |= 1u << Pause;
+        bool dip = GamepadDown(GamepadButton.North), mute = GamepadDown(GamepadButton.RightStick);
+        DipSwitchAction |= dip && !gamepadDipHeld;
+        MuteAction |= mute && !gamepadMuteHeld;
+        (gamepadDipHeld, gamepadMuteHeld) = (dip, mute);
+
         bool showCursor = SDL_GetMouseFocus() != window;
         if (SDL_CursorVisible() != showCursor)
         {
@@ -236,7 +246,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (KeyDown(KeyL)) keys |= (uint)Controls.Player3Right;
         if (KeyDown(KeyU)) keys |= (uint)Controls.Player3Fire;
         if (KeyDown(KeyO)) keys |= (uint)Controls.Player3Fire2;
-        return keys | controlKeyPresses;
+        return keys | controlKeyPresses | gamepadShortcuts;
     }
 
     public Controls TrackFieldRunKeys() => trackRunButtons.Read();
@@ -277,13 +287,16 @@ internal sealed unsafe partial class Sdl : IDisposable
         {
             stick = new(SDL_GetGamepadAxis(gamepad, 0), SDL_GetGamepadAxis(gamepad, 1));
             Controls controls = Controls.None;
-            if (SDL_GetGamepadButton(gamepad, GamepadButton.DPadUp)) controls |= Controls.Up;
-            if (SDL_GetGamepadButton(gamepad, GamepadButton.DPadDown)) controls |= Controls.Down;
-            if (SDL_GetGamepadButton(gamepad, GamepadButton.DPadLeft)) controls |= Controls.Left;
-            if (SDL_GetGamepadButton(gamepad, GamepadButton.DPadRight)) controls |= Controls.Right;
-            if (SDL_GetGamepadButton(gamepad, GamepadButton.South)) controls |= Controls.Fire;
-            if (SDL_GetGamepadButton(gamepad, GamepadButton.East)) controls |= Controls.Fire2;
-            if (SDL_GetGamepadButton(gamepad, GamepadButton.West)) controls |= Controls.Fire3;
+            if (GamepadDown(GamepadButton.DPadUp)) controls |= Controls.Up;
+            if (GamepadDown(GamepadButton.DPadDown)) controls |= Controls.Down;
+            if (GamepadDown(GamepadButton.DPadLeft)) controls |= Controls.Left;
+            if (GamepadDown(GamepadButton.DPadRight)) controls |= Controls.Right;
+            if (GamepadDown(GamepadButton.South)) controls |= Controls.Fire;
+            if (GamepadDown(GamepadButton.East)) controls |= Controls.Fire2;
+            if (GamepadDown(GamepadButton.West)) controls |= Controls.Fire3;
+            if (GamepadDown(GamepadButton.LeftShoulder)) controls |= Controls.Coin;
+            if (GamepadDown(GamepadButton.Start)) controls |= Controls.Start1;
+            if (GamepadDown(GamepadButton.RightShoulder)) controls |= Controls.Start2;
             return controls;
         }
 
@@ -311,6 +324,8 @@ internal sealed unsafe partial class Sdl : IDisposable
             rightStick = new(SDL_GetJoystickAxis(joystick, 2), SDL_GetJoystickAxis(joystick, 3));
         return (Controls)((uint)rightStick.Directions * (uint)Controls.Player2Up);
     }
+
+    private bool GamepadDown(GamepadButton button) => gamepad != 0 && SDL_GetGamepadButton(gamepad, button);
 
     private void FindJoystick()
     {
@@ -786,7 +801,11 @@ internal sealed unsafe partial class Sdl : IDisposable
     private static InvalidOperationException Error(string operation) =>
         new($"{operation}: {Marshal.PtrToStringUTF8(SDL_GetError())}");
 
-    private enum GamepadButton { South = 0, East, West, DPadUp = 11, DPadDown, DPadLeft, DPadRight }
+    private enum GamepadButton
+    {
+        South = 0, East, West, North, Back, Start = 6, LeftStick, RightStick,
+        LeftShoulder, RightShoulder, DPadUp, DPadDown, DPadLeft, DPadRight
+    }
 
     [StructLayout(LayoutKind.Sequential)] private readonly record struct Rect(float X, float Y, float W, float H);
     [StructLayout(LayoutKind.Sequential)] private readonly record struct PixelRect(int X, int Y, int W, int H);
