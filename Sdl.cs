@@ -11,7 +11,8 @@ internal sealed unsafe partial class Sdl : IDisposable
     private const ulong WindowFullscreen = 0x1, WindowBorderless = 0x10, WindowResizable = 0x20;
     private const int MenuWidth = 1024, MenuHeight = 768;
     private const int KeyA = 4, KeyC = 6, KeyD = 7, KeyF = 9, KeyG = 10, KeyI = 12, KeyJ = 13, KeyK = 14, KeyL = 15;
-    private const int KeyO = 18, KeyR = 21, KeyS = 22, KeyU = 24, KeyW = 26, KeyZ = 29, KeyF1 = 58, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
+    private const int KeyO = 18, KeyQ = 20, KeyR = 21, KeyS = 22, KeyU = 24, KeyW = 26, KeyZ = 29, KeyF1 = 58, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
+    private const ushort CtrlModifier = 0x00c0;
     private const uint Argb8888 = 0x16362004;
     private const uint AlphaBlend = 1;
     private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
@@ -25,6 +26,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         (ControlIcons.Mouse, "mouse")
     ];
     private nint window, renderer, texture, backdrop, audio;
+    private bool audioMuted;
     private int textureWidth, textureHeight;
     private readonly uint windowId;
     private nint joystick, gamepad;
@@ -37,6 +39,8 @@ internal sealed unsafe partial class Sdl : IDisposable
     private nint menuBackground;
     private nint[] banners = [];
     private readonly nint[] controlIcons = new nint[ControlIconFiles.Length];
+
+    public bool MuteAction { get; private set; }
 
     static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, FindSdl);
 
@@ -97,6 +101,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         }
 
         DipSwitchAction = false;
+        MuteAction = false;
         controlKeyPresses = 0;
         SdlEvent data;
         bool joysticksChanged = false;
@@ -121,6 +126,10 @@ internal sealed unsafe partial class Sdl : IDisposable
                 case KeyDownEvent when data.Scancode == KeyF1 && data.KeyRepeat == 0 &&
                     (dipEvent || data.WindowId == windowId):
                     DipSwitchAction = true;
+                    break;
+                case KeyDownEvent when data.WindowId == windowId && data.KeyRepeat == 0 &&
+                    data.Scancode == KeyQ && (data.KeyModifiers & CtrlModifier) != 0:
+                    MuteAction = true;
                     break;
                 case KeyDownEvent when data.WindowId == windowId && data.KeyRepeat == 0:
                     int control = Array.IndexOf(Scancodes, data.Scancode, 0, Enter);
@@ -440,6 +449,8 @@ internal sealed unsafe partial class Sdl : IDisposable
             Fill(x, y, 112, 28, 0);
             Text(x + 8, y + 6, "PAUSED", 0xffe8b1, 2);
         }
+        if (audioMuted)
+            DrawMuteIcon();
         SDL_RenderPresent(renderer);
     }
 
@@ -655,7 +666,25 @@ internal sealed unsafe partial class Sdl : IDisposable
             Text(x, textY, detail, 0xffd6bc, statusScale);
         }
 
+        if (audioMuted)
+            DrawMuteIcon();
         SDL_RenderPresent(renderer);
+    }
+
+    private void DrawMuteIcon()
+    {
+        const int x = 12, y = 12;
+        const uint ink = 0xffe8b1;
+        Fill(x, y, 40, 30, 0);
+        Fill(x + 7, y + 11, 6, 8, ink);
+        Fill(x + 13, y + 9, 4, 12, ink);
+        Fill(x + 17, y + 7, 4, 16, ink);
+        for (int i = 0; i < 5; i++)
+        {
+            Fill(x + 24 + 2 * i, y + 10 + 2 * i, 2, 2, ink);
+            if (i != 2)
+                Fill(x + 32 - 2 * i, y + 10 + 2 * i, 2, 2, ink);
+        }
     }
 
     private void DrawControlIcons(ControlIcons controls, float center, float y, float size, byte alpha)
@@ -716,9 +745,15 @@ internal sealed unsafe partial class Sdl : IDisposable
         }
     }
 
+    public void ToggleAudioMute()
+    {
+        audioMuted = !audioMuted;
+        if (audioMuted) ClearAudio();
+    }
+
     public void PlayAudio(ReadOnlySpan<short> samples)
     {
-        if (audio == 0 || samples.IsEmpty || SDL_GetAudioStreamQueued(audio) > 16000)
+        if (audioMuted || audio == 0 || samples.IsEmpty || SDL_GetAudioStreamQueued(audio) > 16000)
             return;
         fixed (short* data = samples)
             SDL_PutAudioStreamData(audio, data, samples.Length * sizeof(short));

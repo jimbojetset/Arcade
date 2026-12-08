@@ -90,6 +90,7 @@ Arcade saves each game's scores and ranking tables automatically. Names are save
 | 1 / 2 | Start a one- or two-player game |
 | Z / X / C | Game action buttons 1, 2 and 3 |
 | Ctrl+P | Pause or resume the current game |
+| Ctrl+Q | Mute or unmute game audio from the menu or during play. The setting carries over between games. |
 | Ctrl+S | Save a PNG screenshot of the game |
 | Esc | Return to the menu or quit from the menu |
 | F1 | Open or close the current game's DIP switches |

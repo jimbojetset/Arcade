@@ -320,6 +320,8 @@ internal static class Cabinet
 
             if (Pressed(Sdl.ToggleScanlines))
                 showScanlines = !showScanlines;
+            if (sdl.MuteAction)
+                sdl.ToggleAudioMute();
 
             if (board is null)
             {
