@@ -141,6 +141,7 @@ internal sealed unsafe partial class Sdl
         [FieldOffset(0)] public uint Type;
         [FieldOffset(16)] public uint WindowId;
         [FieldOffset(24)] public int Scancode;
+        [FieldOffset(24)] public short AxisValue;
         [FieldOffset(32)] public ushort KeyModifiers;
         [FieldOffset(37)] public byte KeyRepeat;
         [FieldOffset(24)] public byte MouseButton;

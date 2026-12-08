@@ -37,7 +37,8 @@ internal enum Controls : uint
 
 internal readonly record struct StickInput(short X, short Y)
 {
-    private const int DirectionDeadZone = 10000, AnalogDeadZone = 4096;
+    internal const int DirectionDeadZone = 10000;
+    private const int AnalogDeadZone = 4096;
 
     public Controls Directions
     {
@@ -270,9 +271,10 @@ internal static class Cabinet
             : null;
 
         using var sdl = new Sdl(windowed);
+        using var attract = new AttractMode(roms, Games);
         sdl.LoadBanners(Games);
         RomStatus[]? status = null;
-        uint previous = 0;
+        uint previous = 0, wakeButtons = 0;
         IGameBoard? board = null;
         uint dipSettings = 0;
         uint? savedDips = null;
@@ -316,22 +318,34 @@ internal static class Cabinet
             Controls joystick = sdl.JoystickControls(out StickInput stick);
             uint buttons = keys | (uint)joystick;
             uint navigation = buttons | (uint)stick.Directions;
+            double now = clock.Elapsed.TotalSeconds;
+            bool wokeMenu = board is null && (sdl.InputActivity || navigation != 0) && attract.Wake(now);
+            if (wokeMenu)
+            {
+                wakeButtons = navigation;
+                sdl.SetGame(null);
+                menu.CentreOn(selected, now);
+                nextFrame = now;
+            }
+            // A held direction or launch button wakes the cabinet without changing the menu selection.
+            wakeButtons &= navigation;
+            navigation &= ~wakeButtons;
             uint pressed = navigation & ~previous;
             previous = navigation;
             bool Pressed(int bit) => (pressed & (1u << bit)) != 0;
 
             if (Pressed(Sdl.ToggleScanlines))
                 showScanlines = !showScanlines;
-            if (sdl.MuteAction)
+            if (sdl.MuteAction && !wokeMenu)
                 sdl.ToggleAudioMute();
 
             if (board is null)
             {
                 if (Pressed(Sdl.Escape))
                     return;
-                if (sdl.ControlsPanelAction)
+                if (sdl.ControlsPanelAction && !wokeMenu)
                     showControls = !showControls;
-                menu.Update((Controls)navigation, clock.Elapsed.TotalSeconds);
+                menu.Update((Controls)navigation, now);
                 int nextSelection = menu.Selected;
                 if (selected != nextSelection)
                 {
@@ -374,6 +388,7 @@ internal static class Cabinet
                 sdl.SetGame(null);
                 nextFrame = clock.Elapsed.TotalSeconds;
                 menu.CentreOn(selected, nextFrame);
+                attract.Wake(nextFrame);
             }
             else if (sdl.DipSwitchAction)
             {
@@ -404,13 +419,31 @@ internal static class Cabinet
                 nextFrame = clock.Elapsed.TotalSeconds;
             }
 
+            double frameRate = 60;
             if (board is null)
             {
                 status ??= Games.Select(game => RomFiles.Check(roms, game)).ToArray();
-                sdl.DrawMenu(Games, status, menu, message, showControls);
+                if (attract.Advance(status, now, start: sdl.StartAttractAction && !wokeMenu))
+                {
+                    sdl.SetGame(attract.Preview is null ? null : Games[attract.GameIndex]);
+                    nextFrame = clock.Elapsed.TotalSeconds;
+                }
+                if (attract.GameIndex < 0)
+                    sdl.DrawMenu(Games, status, menu, message, showControls);
+                else if (attract.Preview is { } preview)
+                {
+                    GameDefinition game = Games[attract.GameIndex];
+                    sdl.SetVectorViewport(game, preview, attract: true);
+                    preview.RunFrame(Controls.None);
+                    sdl.DrawGame(game, preview, showScanlines: showScanlines, attract: true);
+                    frameRate = game.FrameRate;
+                }
+                else
+                    sdl.DrawAttractArtwork(Games[attract.GameIndex], attract.GameIndex);
             }
             else
             {
+                frameRate = Games[selected].FrameRate;
                 bool gamePaused = paused || sdl.DipSwitchesOpen;
                 sdl.SetVectorViewport(Games[selected], board);
                 if (!gamePaused)
@@ -452,9 +485,9 @@ internal static class Cabinet
                     sdl.PlayAudio(board.Audio);
             }
 
-            double interval = 1 / (board is null ? 60 : Games[selected].FrameRate);
+            double interval = 1 / frameRate;
             nextFrame += interval;
-            double now = clock.Elapsed.TotalSeconds;
+            now = clock.Elapsed.TotalSeconds;
             if (nextFrame < now - interval * 4)
                 nextFrame = now;
             if (nextFrame > now)

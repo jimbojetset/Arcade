@@ -10,13 +10,16 @@ internal sealed unsafe partial class Sdl : IDisposable
     private const string Library = "SDL3", CabinetTitle = "Arcade";
     private const ulong WindowFullscreen = 0x1, WindowBorderless = 0x10, WindowResizable = 0x20;
     private const int MenuWidth = 1024, MenuHeight = 768;
+    private const float AttractGameHeight = 0.88f;
     private const int KeyA = 4, KeyC = 6, KeyD = 7, KeyF = 9, KeyG = 10, KeyI = 12, KeyJ = 13, KeyK = 14, KeyL = 15;
     private const int KeyO = 18, KeyQ = 20, KeyR = 21, KeyS = 22, KeyU = 24, KeyW = 26, KeyZ = 29, KeyF1 = 58, KeyF6 = 63, LeftCtrl = 224, RightCtrl = 228;
     private const ushort CtrlModifier = 0x00c0;
     private const uint Argb8888 = 0x16362004;
     private const uint AlphaBlend = 1;
     private const uint GamepadSubsystem = 0x2000, JoystickAdded = 0x605, JoystickRemoved = 0x606;
-    private const uint WindowFocusLost = 0x20f, WindowClose = 0x210, KeyDownEvent = 0x300, KeyUpEvent = 0x301, MouseDownEvent = 0x401;
+    private const uint WindowFocusLost = 0x20f, WindowClose = 0x210, KeyDownEvent = 0x300, KeyUpEvent = 0x301;
+    private const uint MouseMotion = 0x400, MouseDownEvent = 0x401, MouseWheel = 0x403;
+    private const uint JoystickButtonDown = 0x603, GamepadAxisMotion = 0x650, GamepadButtonDown = 0x651;
     private static readonly int[] Scancodes = [82, 81, 80, 79, KeyZ, 27, 30, 31, 34, 40, 41, 62, 18, 19, 23];
     private static readonly (ControlIcons Icon, string File)[] ControlIconFiles =
     [
@@ -32,7 +35,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     private nint joystick, gamepad;
     private int joystickAxes, joystickButtons;
     private bool joystickHasHat, pauseChord;
-    private bool screenshotChord, relativeMouse;
+    private bool screenshotChord, attractChord, relativeMouse;
     private bool gamepadDipHeld, gamepadMuteHeld;
     private uint gamepadShortcuts;
     private uint controlKeyPresses;
@@ -44,6 +47,8 @@ internal sealed unsafe partial class Sdl : IDisposable
 
     public bool MuteAction { get; private set; }
     public bool ControlsPanelAction { get; private set; }
+    public bool StartAttractAction { get; private set; }
+    public bool InputActivity { get; private set; }
 
     static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, FindSdl);
 
@@ -106,6 +111,8 @@ internal sealed unsafe partial class Sdl : IDisposable
         DipSwitchAction = false;
         MuteAction = false;
         ControlsPanelAction = false;
+        StartAttractAction = false;
+        InputActivity = false;
         controlKeyPresses = 0;
         SdlEvent data;
         bool joysticksChanged = false;
@@ -113,6 +120,24 @@ internal sealed unsafe partial class Sdl : IDisposable
         {
             if (data.Type == 0x100 || (data.Type == WindowClose && data.WindowId == windowId))
                 return false;
+
+            if (data.WindowId == windowId && data.Scancode == KeyA)
+            {
+                if (data.Type == KeyUpEvent)
+                    attractChord = false;
+                else if (data.Type == KeyDownEvent && (attractChord || (data.KeyModifiers & CtrlModifier) != 0))
+                {
+                    StartAttractAction |= !attractChord && data.KeyRepeat == 0;
+                    attractChord = true;
+                    continue;
+                }
+            }
+
+            if ((data.WindowId == windowId && (data.Type is MouseMotion or MouseDownEvent or MouseWheel ||
+                data.Type == KeyDownEvent && data.Scancode is not (LeftCtrl or RightCtrl))) ||
+                data.Type is JoystickButtonDown or GamepadButtonDown ||
+                (data.Type == GamepadAxisMotion && Math.Abs((int)data.AxisValue) > StickInput.DirectionDeadZone))
+                InputActivity = true;
 
             if (captureTrackRunKeys && data.WindowId == windowId &&
                 data.Type is KeyDownEvent or KeyUpEvent && data.KeyRepeat == 0)
@@ -148,6 +173,7 @@ internal sealed unsafe partial class Sdl : IDisposable
                     break;
                 case WindowFocusLost when data.WindowId == windowId:
                     controlKeyPresses = 0;
+                    attractChord = false;
                     trackRunButtons.Reset();
                     break;
                 case MouseDownEvent when dipEvent && data.MouseButton == 1:
@@ -241,7 +267,7 @@ internal sealed unsafe partial class Sdl : IDisposable
             keys |= (uint)Controls.Fire3;
         if (KeyDown(KeyW)) keys |= (uint)Controls.Player2Up;
         if (KeyDown(KeyS) && !screenshotChord) keys |= (uint)Controls.Player2Down;
-        if (KeyDown(KeyA)) keys |= (uint)Controls.Player2Left;
+        if (KeyDown(KeyA) && !attractChord) keys |= (uint)Controls.Player2Left;
         if (KeyDown(KeyD)) keys |= (uint)Controls.Player2Right;
         if (KeyDown(KeyF)) keys |= (uint)Controls.Player2Fire;
         if (KeyDown(KeyG)) keys |= (uint)Controls.Player2Fire2;
@@ -408,14 +434,14 @@ internal sealed unsafe partial class Sdl : IDisposable
         }
     }
 
-    public void SetVectorViewport(GameDefinition game, IGameBoard board)
+    public void SetVectorViewport(GameDefinition game, IGameBoard board, bool attract = false)
     {
         if (board is not IVectorGameBoard vectors)
             return;
         if (!SDL_GetRenderOutputSize(renderer, out int width, out int height))
             throw Error("SDL renderer size");
 
-        Rect screen = GetGameScreen(game, width, height);
+        Rect screen = GetGameScreen(game, width, attract ? (int)(height * AttractGameHeight) : height);
         bool sideways = game.Rotation is 90 or 270;
         int viewportWidth = Math.Max(1, (int)MathF.Round(sideways ? screen.H : screen.W));
         int viewportHeight = Math.Max(1, (int)MathF.Round(sideways ? screen.W : screen.H));
@@ -423,12 +449,12 @@ internal sealed unsafe partial class Sdl : IDisposable
     }
 
     public void DrawGame(GameDefinition game, IGameBoard board, bool paused = false, bool screenshot = false,
-        bool showScanlines = true)
+        bool showScanlines = true, bool attract = false)
     {
         int width = game.Width, height = game.Height;
         if (board is IVectorGameBoard vectors)
             (width, height) = (vectors.ViewportWidth, vectors.ViewportHeight);
-        DrawGame(game, board.Pixels, width, height, paused, screenshot, showScanlines);
+        DrawGame(game, board.Pixels, width, height, paused, screenshot, showScanlines, attract);
     }
 
     public void DrawGame(GameDefinition game, uint[] pixels, bool paused = false, bool screenshot = false,
@@ -436,7 +462,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         => DrawGame(game, pixels, game.Width, game.Height, paused, screenshot, showScanlines);
 
     private void DrawGame(GameDefinition game, uint[] pixels, int pixelWidth, int pixelHeight,
-        bool paused, bool screenshot, bool showScanlines)
+        bool paused, bool screenshot, bool showScanlines, bool attract = false)
     {
         SetTextureSize(pixelWidth, pixelHeight);
         fixed (uint* data = pixels)
@@ -444,8 +470,10 @@ internal sealed unsafe partial class Sdl : IDisposable
                 throw Error("SDL upload");
         if (!SDL_GetRenderOutputSize(renderer, out int width, out int height))
             throw Error("SDL renderer size");
+        if (width <= 0 || height <= 0)
+            return;
         bool sideways = game.Rotation is 90 or 270;
-        Rect screen = GetGameScreen(game, width, height);
+        Rect screen = GetGameScreen(game, width, attract ? (int)(height * AttractGameHeight) : height);
         var rect = game.Rotation switch
         {
             90 => new Rect(screen.X + screen.W, screen.Y, screen.H, screen.W),
@@ -470,6 +498,8 @@ internal sealed unsafe partial class Sdl : IDisposable
             Fill(x, y, 112, 28, 0);
             Text(x + 8, y + 6, "PAUSED", 0xffe8b1, 2);
         }
+        if (attract)
+            DrawAttractCaption(game, width, height);
         if (audioMuted)
             DrawMuteIcon();
         SDL_RenderPresent(renderer);
@@ -603,6 +633,41 @@ internal sealed unsafe partial class Sdl : IDisposable
             throw error;
         }
         return image;
+    }
+
+    public void DrawAttractArtwork(GameDefinition game, int index)
+    {
+        if (!SDL_GetRenderOutputSize(renderer, out int width, out int height))
+            throw Error("SDL attract artwork size");
+        if (width <= 0 || height <= 0)
+            return;
+
+        Colour(0x0d1423);
+        SDL_RenderClear(renderer);
+        if (banners[index] != 0)
+        {
+            float size = Math.Min(width * 0.86f, height * 0.78f);
+            var artwork = new Rect((width - size) / 2, (height * 0.86f - size) / 2, size, size);
+            Fill(artwork.X - 2, artwork.Y - 2, size + 4, size + 4, 0xffd477);
+            if (!SDL_SetTextureAlphaMod(banners[index], 255) ||
+                !SDL_RenderTexture(renderer, banners[index], null, &artwork))
+                throw Error("SDL attract artwork draw");
+        }
+        DrawAttractCaption(game, width, height);
+        if (audioMuted)
+            DrawMuteIcon();
+        SDL_RenderPresent(renderer);
+    }
+
+    private void DrawAttractCaption(GameDefinition game, int width, int height)
+    {
+        const string prompt = "ATTRACT MODE  |  PRESS A KEY OR BUTTON";
+        float scale = Math.Min(width / 480f, height / 430f);
+        float y = height - 50 * scale;
+        float captionWidth = (Math.Max(12 * game.Title.Length, 8 * prompt.Length) + 24) * scale;
+        Fill((width - captionWidth) / 2, y, captionWidth, 42 * scale, 0x0d1423);
+        Text(width / 2f - 6 * game.Title.Length * scale, y + 6 * scale, game.Title, 0xffe8b1, 1.5f * scale);
+        Text(width / 2f - 4 * prompt.Length * scale, y + 25 * scale, prompt, 0xa9bbd2, scale);
     }
 
     public void DrawMenu(GameDefinition[] games, RomStatus[] status, MenuCarousel menu, string? message,

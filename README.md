@@ -28,6 +28,8 @@ dotnet run -- -G "Donkey Kong"
 
 The menu scrolls through the games in original arcade release order. Five square banners sit along the bottom of the window, and the highlighted centre banner shows which game will launch. Press Ctrl+K to show or hide its controls above the carousel, including separate rows for multiplayer stations. The panel starts hidden. White icons above each banner show the recommended controls. The arcade release year appears below it. The list wraps at either end. The menu stretches `Assets/Banners/background.png` to fill the window.
 
+After a minute of inactivity in the menu, attract mode showcases randomly chosen games with ready ROM sets. It shows each game's banner and silent demo, and avoids back-to-back repeats when more than one game is ready. Press Ctrl+A in the menu to start it immediately. Press another key, move the mouse, or use the controller to return to the same game selection. Demo play uses the factory DIP switches and leaves saved settings and scores alone.
+
 To add a game to the menu, set its `ReleaseYear`, put its definition in release order in `Cabinet.Games` and add a square `Assets/Banners/<game-id>.png` with the marquee above a gameplay screenshot. Add its bindings to `GameControlCard` and set `RecommendedControls` when it uses a different setup from joystick and buttons.
 
 - [Space Invaders](ROMs/invaders/README.md)
@@ -86,6 +88,7 @@ Arcade saves each game's scores and ranking tables automatically. Names are save
 | Left / Right | Scroll through the menu |
 | Return / Z | Launch the selected game |
 | Ctrl+K | Show or hide the selected game's controls in the menu |
+| Ctrl+A | Start attract mode from the menu |
 | Arrow keys | Move in game |
 | 5 | Insert coin |
 | 1 / 2 | Start a one- or two-player game |

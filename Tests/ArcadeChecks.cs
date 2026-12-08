@@ -10,6 +10,7 @@ internal static class ArcadeChecks
     {
         RomLoading();
         MenuNavigation();
+        AttractModeCycle();
         MenuControlCards();
         DirectLaunchArguments();
         MsPacManDaughterboard();
@@ -690,6 +691,67 @@ internal static class ArcadeChecks
             region => region.Key, region => new byte[region.Max(chip => chip.Offset + chip.Length)]);
 
     private static GameDefinition Game(string id) => Cabinet.Games.Single(game => game.Id == id);
+
+    private static void AttractModeCycle()
+    {
+        var root = Directory.CreateTempSubdirectory("arcade-attract-");
+        try
+        {
+            GameDefinition[] games = [
+                new("absent", "Absent", 1980, "Test", 1, 1, 0, 60, [], _ => new AttractTestBoard()),
+                new("first", "First", 1981, "Test", 1, 1, 0, 60, [], _ => new AttractTestBoard()) { DefaultDips = 7 },
+                new("second", "Second", 1982, "Test", 1, 1, 0, 60, [], _ => new AttractTestBoard())
+            ];
+            Directory.CreateDirectory(Path.Combine(root.FullName, "first"));
+            Directory.CreateDirectory(Path.Combine(root.FullName, "second"));
+            RomStatus[] status = games.Select(game => RomFiles.Check(root.FullName, game)).ToArray();
+            RomStatus[] firstOnly = [status[0], status[1], default];
+            using var attract = new AttractMode(root.FullName, games);
+            Check(!attract.Advance(status, now: 59), "attract waits for an idle menu");
+            Check(!attract.Wake(59) && !attract.Advance(status, now: 60), "input postpones attract mode");
+            Check(attract.Advance(firstOnly, now: 119) && attract.GameIndex == 1 && attract.Preview is null,
+                "attract skips missing ROMs and shows artwork first");
+            Check(attract.Advance(firstOnly, now: 123) && attract.Preview is AttractTestBoard { Dips: 7 },
+                "attract starts a fresh board with factory DIP switches");
+            var first = (AttractTestBoard)attract.Preview!;
+            Check(attract.Advance(status, now: 153) && first.Disposed && attract.GameIndex == 2,
+                "attract closes the first preview and avoids repeating it when another game is ready");
+            Check(attract.Advance(status, now: 157), "attract boots the second preview");
+            var second = (AttractTestBoard)attract.Preview!;
+            Check(attract.Wake(158) && second.Disposed && attract.GameIndex == -1 && attract.Preview is null &&
+                !attract.Advance(status, now: 217), "waking releases the preview and restarts the idle timer");
+
+            using var empty = new AttractMode(root.FullName, games);
+            Check(!empty.Advance(new RomStatus[games.Length], now: 60) && empty.GameIndex == -1,
+                "the menu stays visible when no ROM sets are ready");
+
+            using var manual = new AttractMode(root.FullName, games);
+            Check(manual.Advance(status, now: 1, start: true) && manual.GameIndex is 1 or 2,
+                "manual attract start bypasses the menu idle timeout");
+            int current = manual.GameIndex;
+            Check(!manual.Advance(status, now: 2, start: true) && manual.GameIndex == current &&
+                manual.Advance(status, now: 5), "another start request leaves the current showcase running");
+            RomStatus[] currentOnly = new RomStatus[games.Length];
+            currentOnly[current] = status[current];
+            Check(manual.Advance(currentOnly, now: 35) && manual.GameIndex == current,
+                "attract repeats the sole ready game");
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    private sealed class AttractTestBoard : IGameBoard, IDisposable
+    {
+        public uint Dips { get; private set; }
+        public bool Disposed { get; private set; }
+        public uint[] Pixels { get; } = new uint[1];
+        public ReadOnlySpan<short> Audio => [];
+        public void SetDips(uint settings) => Dips = settings;
+        public void RunFrame(Controls controls) { }
+        public void Dispose() => Disposed = true;
+    }
 
     private static void MenuControlCards()
     {
@@ -1982,8 +2044,11 @@ internal static class ArcadeChecks
         var game = Game("pacman");
         var board = game.Boot(Regions(game));
         board.RunFrame(Controls.None);
+        sdl.LoadBanners(Cabinet.Games);
+        sdl.DrawAttractArtwork(game, Array.IndexOf(Cabinet.Games, game));
         sdl.SetGame(game);
         sdl.DrawGame(game, board.Pixels);
+        sdl.DrawGame(game, board, attract: true);
         sdl.PlayAudio(board.Audio);
         sdl.ClearAudio();
         game = Game("invaders");
