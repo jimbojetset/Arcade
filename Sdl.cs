@@ -43,6 +43,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     private readonly nint[] controlIcons = new nint[ControlIconFiles.Length];
 
     public bool MuteAction { get; private set; }
+    public bool ControlsPanelAction { get; private set; }
 
     static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, FindSdl);
 
@@ -104,6 +105,7 @@ internal sealed unsafe partial class Sdl : IDisposable
 
         DipSwitchAction = false;
         MuteAction = false;
+        ControlsPanelAction = false;
         controlKeyPresses = 0;
         SdlEvent data;
         bool joysticksChanged = false;
@@ -132,6 +134,10 @@ internal sealed unsafe partial class Sdl : IDisposable
                 case KeyDownEvent when data.WindowId == windowId && data.KeyRepeat == 0 &&
                     data.Scancode == KeyQ && (data.KeyModifiers & CtrlModifier) != 0:
                     MuteAction = true;
+                    break;
+                case KeyDownEvent when data.WindowId == windowId && data.KeyRepeat == 0 &&
+                    data.Scancode == KeyK && (data.KeyModifiers & CtrlModifier) != 0:
+                    ControlsPanelAction = true;
                     break;
                 case KeyDownEvent when data.WindowId == windowId && data.KeyRepeat == 0:
                     int control = Array.IndexOf(Scancodes, data.Scancode, 0, Enter);
@@ -599,7 +605,8 @@ internal sealed unsafe partial class Sdl : IDisposable
         return image;
     }
 
-    public void DrawMenu(GameDefinition[] games, RomStatus[] status, MenuCarousel menu, string? message)
+    public void DrawMenu(GameDefinition[] games, RomStatus[] status, MenuCarousel menu, string? message,
+        bool showControls = false)
     {
         if (!SDL_GetRenderOutputSize(renderer, out int width, out int height))
             throw Error("SDL menu size");
@@ -625,6 +632,8 @@ internal sealed unsafe partial class Sdl : IDisposable
         float size = Math.Min(stride * 0.92f, bandHeight - iconRow - footer);
         float y = height - (bandHeight + size - iconRow + yearRow + statusRow) / 2;
         float yearY = y + size + yearGap;
+        if (showControls)
+            DrawGameControlCard(games[menu.Selected], width, height, y - iconRow);
         int count = Math.Min(games.Length, MenuCarousel.VisibleCount);
         for (int slot = -count / 2; slot < (count + 1) / 2; slot++)
         {
@@ -684,6 +693,76 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (audioMuted)
             DrawMuteIcon();
         SDL_RenderPresent(renderer);
+    }
+
+    private void DrawGameControlCard(GameDefinition game, int width, int height, float carouselTop)
+    {
+        if (GameControlCard.For(game.Id) is not { } card)
+            return;
+
+        const float panelWidth = 680, rowHeight = 25, inset = 18;
+        const uint amber = 0xffd477, cream = 0xffe8b1;
+        string? padHelp = gamepad == 0 ? null : game.Id == "gauntlet"
+            ? "Pad (Warrior): Bottom: Fire / Join   Right: Magic   LB: Coin"
+            : game.UsesTwinSticks
+                ? "Pad: Use both sticks   LB: Coin   Start / RB: 1 / 2"
+                : "Pad: Z/X/C = bottom/right/left   LB: Coin   Start / RB: 1 / 2";
+        int columns = card.Columns?.Length ?? 2;
+        int tableRows = card.Rows.Length + (card.Columns is null ? 0 : 1);
+        float panelHeight = 78 + tableRows * rowHeight + (padHelp is null ? 0 : 16);
+        float bottom = carouselTop - 12;
+        float scale = Math.Min(width / 760f, Math.Min(height / 670f, (bottom - height * 0.30f) / panelHeight));
+        if (scale <= 0)
+            return;
+
+        float widthScale = Math.Min(width / 760f, Math.Max(scale, 1));
+        float textScale = Math.Min(Math.Max(scale, 1), Math.Min(width / 590f, 2 * scale));
+        float w = panelWidth * widthScale, h = panelHeight * scale;
+        float x = (width - w) / 2, y = bottom - h;
+        float left = x + inset * widthScale, rowWidth = (panelWidth - 2 * inset) * widthScale;
+        float columnWidth = rowWidth / columns;
+
+        Fill(x, y, w, h, amber);
+        Fill(x + 1, y + 1, w - 2, h - 2, 0x0d1423);
+        CentreText(x + w / 2, y + 11 * scale, game.Title, cream, 2 * scale);
+        string subtitle = game.UsesMouse ? "KEYBOARD & MOUSE CONTROLS" : "KEYBOARD CONTROLS";
+        CentreText(x + w / 2, y + 34 * scale, subtitle, 0xa9bbd2, textScale);
+
+        float rowY = y + 50 * scale;
+        float textOffset = (rowHeight * scale - 8 * textScale) / 2;
+        if (card.Columns is { } headings)
+        {
+            Fill(left, rowY, rowWidth, rowHeight * scale, 0x26334a);
+            for (int column = 0; column < columns; column++)
+                CentreText(left + (column + 0.5f) * columnWidth, rowY + textOffset, headings[column], cream, textScale);
+            rowY += rowHeight * scale;
+        }
+        for (int row = 0; row < card.Rows.Length; row++)
+        {
+            string[] bindings = card.Rows[row];
+            Fill(left, rowY, rowWidth, (rowHeight - 1) * scale, row % 2 == 0 ? 0x151f32u : 0x1a263b);
+            float labelX = card.Columns is null ? left + columnWidth - 12 * widthScale - 8 * bindings[0].Length * textScale
+                : left + 12 * widthScale;
+            Text(labelX, rowY + textOffset, bindings[0], 0xf0e9d9, textScale);
+            for (int column = 1; column < columns; column++)
+            {
+                string binding = bindings[column];
+                float keyWidth = 8 * binding.Length * textScale + 14 * widthScale;
+                float keyX = card.Columns is null ? left + columnWidth + 12 * widthScale
+                    : left + (column + 0.5f) * columnWidth - keyWidth / 2;
+                Fill(keyX, rowY + 3.5f * scale, keyWidth, 18 * scale, 0x71634f);
+                Fill(keyX + scale, rowY + 4.5f * scale, keyWidth - 2 * scale, 16 * scale, 0x24334b);
+                CentreText(keyX + keyWidth / 2, rowY + textOffset, binding, cream, textScale);
+            }
+            rowY += rowHeight * scale;
+        }
+
+        CentreText(x + w / 2, rowY + 8 * scale, card.Footer, cream, textScale);
+        if (padHelp is not null)
+            CentreText(x + w / 2, rowY + 24 * scale, padHelp, 0xa9bbd2, textScale);
+
+        void CentreText(float centre, float top, string label, uint color, float textScale) =>
+            Text(centre - label.Length * 4 * textScale, top, label, color, textScale);
     }
 
     private void DrawMuteIcon()

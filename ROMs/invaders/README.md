@@ -13,7 +13,7 @@ Arcade saves the high score automatically when the game records a new record. Th
 
 ## Controls
 
-Use the left and right arrows to move and `Z` to fire. Both players use the same controls on their turn. Press `C` for a credit, `1` for a one-player game, or `2` for a two-player game.
+Use the left and right arrows to move and `Z` to fire. Both players use the same controls on their turn. Press `5` for a credit, `1` for a one-player game, or `2` for a two-player game.
 
 To reveal the original ROM's hidden message, wait for the attract-mode game demo. Hold `O` briefly, release it, then hold `P` briefly. `T` activates the tilt input.
 

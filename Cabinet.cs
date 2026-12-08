@@ -277,7 +277,7 @@ internal static class Cabinet
         uint dipSettings = 0;
         uint? savedDips = null;
         HighScoreSave? highScores = null;
-        bool paused = false, showScanlines = true;
+        bool paused = false, showScanlines = true, showControls = false;
         string? message = null;
         var clock = Stopwatch.StartNew();
         var menu = new MenuCarousel(Games.Length, selected);
@@ -329,6 +329,8 @@ internal static class Cabinet
             {
                 if (Pressed(Sdl.Escape))
                     return;
+                if (sdl.ControlsPanelAction)
+                    showControls = !showControls;
                 menu.Update((Controls)navigation, clock.Elapsed.TotalSeconds);
                 int nextSelection = menu.Selected;
                 if (selected != nextSelection)
@@ -405,7 +407,7 @@ internal static class Cabinet
             if (board is null)
             {
                 status ??= Games.Select(game => RomFiles.Check(roms, game)).ToArray();
-                sdl.DrawMenu(Games, status, menu, message);
+                sdl.DrawMenu(Games, status, menu, message, showControls);
             }
             else
             {

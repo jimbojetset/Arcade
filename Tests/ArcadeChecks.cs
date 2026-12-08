@@ -10,6 +10,7 @@ internal static class ArcadeChecks
     {
         RomLoading();
         MenuNavigation();
+        MenuControlCards();
         DirectLaunchArguments();
         MsPacManDaughterboard();
         foreach (var game in Cabinet.Games)
@@ -689,6 +690,20 @@ internal static class ArcadeChecks
             region => region.Key, region => new byte[region.Max(chip => chip.Offset + chip.Length)]);
 
     private static GameDefinition Game(string id) => Cabinet.Games.Single(game => game.Id == id);
+
+    private static void MenuControlCards()
+    {
+        foreach (GameDefinition game in Cabinet.Games)
+        {
+            var card = GameControlCard.For(game.Id);
+            Check(card is { Rows.Length: > 0 } && card.Rows.All(row => row.Length == (card.Columns?.Length ?? 2)),
+                $"{game.Title} has a complete menu controls card");
+        }
+
+        string[] elf = GameControlCard.For("gauntlet")!.Rows[^1];
+        Check(elf.SequenceEqual(new[] { "Elf", "Num 8 2 4 6", "Num 1", "Num 3", "8" }),
+            "Gauntlet's Elf card distinguishes keypad movement and actions from the number-row coin key");
+    }
 
     private static void DipSwitchFiles()
     {
