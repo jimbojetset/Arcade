@@ -2,7 +2,7 @@ namespace Arcade;
 
 internal sealed class AttractMode(string roms, GameDefinition[] games) : IDisposable
 {
-    private const double IdleSeconds = 60, ArtworkSeconds = 4, PreviewSeconds = 30;
+    private const double IdleSeconds = 60, ArtworkSeconds = 0, PreviewSeconds = 30;
     private double nextChange = IdleSeconds;
     private bool showingArtwork;
 
