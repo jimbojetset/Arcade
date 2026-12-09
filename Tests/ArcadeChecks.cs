@@ -937,18 +937,28 @@ internal static class ArcadeChecks
         [
             0x13, 0xfc, 0, 0xff, 0, 6, 0, 0,
             0x13, 0xfc, 0, 5, 0, 6, 0, 4,
+            0x13, 0xfc, 0, 0x10, 0, 6, 0, 2,
+            0x13, 0xfc, 0, 4, 0, 6, 0, 6,
             0x46, 0xfc, 0, 0,
             0x2e, 0x7c, 0, 6, 0, 8,
             0x60, 0xfe
         ]);
-        WriteSoundRom(0x140, [0x0a, 0x39, 0, 0xc0, 0, 6, 0, 0, 0x4e, 0x73]);
+        WriteSoundRom(0x140,
+        [
+            0x0a, 0x39, 0, 0xc0, 0, 6, 0, 0,
+            0x0a, 0x39, 0, 0x10, 0, 6, 0, 2,
+            0x4e, 0x73
+        ]);
         var board = rampage.Boot(regions);
+        using var soundLifetime = (IDisposable)board;
         var input = (IZ80Bus)board;
         board.RunFrame(Controls.Player2Up | Controls.Player3Fire);
         Check((input.ReadPort(2) & 1) == 0 && (input.ReadPort(4) & 16) == 0, "Rampage player control banks");
+        Check((input.ReadPort(4) & 0x80) == 0, "Rampage sound status starts low");
         input.WritePort(6, 0x21);
         board.RunFrame(Controls.Start1);
         Check(board.Audio.ToArray().Any(sample => sample > 100), "Rampage sound IRQ uses the supervisor stack when user A7 points at the PIA");
+        Check((input.ReadPort(4) & 0x80) != 0, "Rampage sound IRQ drives the PIA reply status high");
         Check(input.ReadPort(1) == 0xdf, "Rampage Player 1 start presses Jump");
         board.RunFrame(Controls.Fire2);
         Check(input.ReadPort(1) == 0xdf, "Rampage action button 2 presses Jump");
@@ -958,6 +968,7 @@ internal static class ArcadeChecks
         input.WritePort(6, 0x21);
         board.RunFrame(Controls.None);
         Check(board.Audio.ToArray().Any(sample => sample < -100), "Rampage sound IRQ returns and accepts the next command");
+        Check((input.ReadPort(4) & 0x80) == 0, "Rampage sound IRQ drives the PIA reply status low on the next command");
 
         void WriteSoundRom(int offset, ReadOnlySpan<byte> program)
         {

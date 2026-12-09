@@ -2,7 +2,7 @@ using Arcade.CPU;
 
 namespace Arcade.Rampage;
 
-internal sealed partial class RampageBoard : IGameBoard, IZ80Bus
+internal sealed partial class RampageBoard : IGameBoard, IZ80Bus, IDisposable
 {
     private const int Width = 512, Height = 480, Clock = 5000000;
     private readonly byte[] program, tiles, objects;
@@ -35,6 +35,7 @@ internal sealed partial class RampageBoard : IGameBoard, IZ80Bus
     public ReadOnlySpan<short> Audio => samples;
     public IHighScoreBoard HighScores => scores;
     public void SetDips(uint values) => dips = values;
+    public void Dispose() => sound.Dispose();
 
     public byte ReadMemory(ushort address)
     {
