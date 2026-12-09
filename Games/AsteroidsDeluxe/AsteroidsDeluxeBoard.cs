@@ -12,7 +12,7 @@ internal sealed partial class AsteroidsDeluxeBoard : IVectorGameBoard
     private readonly FlatMemoryBus bus = new();
     private readonly CPU_6502 cpu;
     private readonly AtariDvg vectors;
-    private readonly Pokey pokey = new();
+    private readonly AtariPokey pokey = new(CpuClock);
     private readonly DiscreteSound discrete = new();
     private readonly Earom earom = new();
     private readonly HighScoreRam scores;

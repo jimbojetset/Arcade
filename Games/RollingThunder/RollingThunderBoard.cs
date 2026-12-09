@@ -36,7 +36,7 @@ internal sealed partial class RollingThunderBoard : IGameBoard, IMc6809Bus
         sound = new Sound(cus30, roms["samples"]);
         main = new Mc6809(this);
         sub = new Mc6809(new SubCpuBus(this));
-        mcu = new Hd63701(this);
+        mcu = new Hd63701(ReadMcu, WriteMcu, McuPortOne);
         scores = new HighScoreRam(shared.AsMemory(0x1400, 0x23), shared.AsMemory(0x1450, 3));
         Reset();
     }

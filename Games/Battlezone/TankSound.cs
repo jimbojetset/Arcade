@@ -1,3 +1,5 @@
+using Arcade.Hardware;
+
 namespace Arcade.Battlezone;
 
 internal sealed partial class BattlezoneBoard
@@ -16,7 +18,7 @@ internal sealed partial class BattlezoneBoard
         private static readonly double SpeakerCoupling = RcStep(100000 * 0.1e-6);
         private const double MixerResistance = 1 / (2.0 / 100000 + 1.0 / 41250 + 1.0 / 330000 + 1.0 / 22000);
 
-        private readonly Pokey pokey = new();
+        private readonly AtariPokey pokey = new(CpuClock, prechargeOutput: false);
         private readonly NoiseEffect shell = new(4.7e-6);
         private readonly NoiseEffect explosion = new(10e-6);
         private ushort noise;

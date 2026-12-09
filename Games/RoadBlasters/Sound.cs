@@ -1,4 +1,5 @@
 using Arcade.CPU.Mos6502;
+using Arcade.Hardware;
 using Arcade.Sound;
 using Arcade.StarWars.Hardware;
 
@@ -11,7 +12,7 @@ internal sealed partial class RoadBlastersBoard
         private const int SampleRate = 48_000;
         private readonly RoadBlastersBoard board;
         private readonly CPU_6502 cpu;
-        private readonly AtariPokey pokey = new(Clock / 4);
+        private readonly SampledAtariPokey pokey = new(Clock / 4);
         private readonly Tms5220 speech = new(Clock / 11);
         private Ym2151 ym = new();
         private readonly byte[] via = new byte[16];

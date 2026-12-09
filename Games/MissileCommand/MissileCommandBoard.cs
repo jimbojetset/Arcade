@@ -1,4 +1,5 @@
 using Arcade.CPU.Mos6502;
+using Arcade.Hardware;
 
 namespace Arcade.MissileCommand;
 
@@ -11,7 +12,7 @@ internal sealed partial class MissileCommandBoard : IGameBoard
 
     private readonly FlatMemoryBus bus = new();
     private readonly CPU_6502 cpu;
-    private readonly Pokey pokey = new();
+    private readonly AtariPokey pokey = new(CpuClock, outputCapacitance: 0.1e-6);
     private readonly HighScoreRam scores;
     private readonly byte[] program, writeMasks;
     private readonly uint[] pixels = new uint[Width * Height], palette = new uint[8];

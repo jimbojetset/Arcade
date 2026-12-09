@@ -1,4 +1,5 @@
 using Arcade.CPU.Mos6502;
+using Arcade.Hardware;
 
 namespace Arcade.Centipede;
 
@@ -8,7 +9,7 @@ internal sealed partial class CentipedeBoard : IGameBoard
     private readonly FlatMemoryBus bus = new();
     private readonly CPU_6502 cpu;
     private readonly HighScoreRam scores;
-    private readonly Pokey pokey = new();
+    private readonly AtariPokey pokey = new(CpuClock, prechargeOutput: false);
     private readonly byte[] program, graphics, earom = new byte[64];
     private readonly uint[] pixels = new uint[Width * Height], palette = new uint[8];
     private readonly short[] samples = new short[800];

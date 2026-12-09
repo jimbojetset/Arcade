@@ -12,7 +12,7 @@ internal sealed partial class TempestBoard : IVectorGameBoard
     private readonly CPU_6502 cpu;
     private readonly AtariAvg vectors;
     private readonly MathBox math = new();
-    private readonly Pokey pokey1 = new(), pokey2 = new();
+    private readonly AtariPokey pokey1 = new(CpuClock, scanPots: true), pokey2 = new(CpuClock, scanPots: true);
     private readonly Earom earom = new();
     private readonly HighScoreRam scores;
     private readonly short[] samples = new short[800];
