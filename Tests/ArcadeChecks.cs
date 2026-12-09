@@ -729,8 +729,9 @@ internal static class ArcadeChecks
             Check(manual.Advance(status, now: 1, start: true) && manual.GameIndex is 1 or 2,
                 "manual attract start bypasses the menu idle timeout");
             int current = manual.GameIndex;
-            Check(!manual.Advance(status, now: 2, start: true) && manual.GameIndex == current &&
-                manual.Advance(status, now: 5), "another start request leaves the current showcase running");
+            Check(manual.Advance(status, now: 1) && manual.Preview is not null, "manual start boots the demo immediately");
+            Check(!manual.Advance(status, now: 2, start: true) && manual.GameIndex == current,
+                "another start request leaves the current showcase running");
             RomStatus[] currentOnly = new RomStatus[games.Length];
             currentOnly[current] = status[current];
             Check(manual.Advance(currentOnly, now: 35) && manual.GameIndex == current,
@@ -2045,10 +2046,9 @@ internal static class ArcadeChecks
         var board = game.Boot(Regions(game));
         board.RunFrame(Controls.None);
         sdl.LoadBanners(Cabinet.Games);
-        sdl.DrawAttractArtwork(game, Array.IndexOf(Cabinet.Games, game));
+        sdl.DrawAttractArtwork(Array.IndexOf(Cabinet.Games, game));
         sdl.SetGame(game);
         sdl.DrawGame(game, board.Pixels);
-        sdl.DrawGame(game, board, attract: true);
         sdl.PlayAudio(board.Audio);
         sdl.ClearAudio();
         game = Game("invaders");

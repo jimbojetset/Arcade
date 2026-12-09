@@ -49,7 +49,7 @@ internal sealed class AttractMode(string roms, GameDefinition[] games) : IDispos
     {
         try
         {
-            var regions = RomFiles.Load(roms, game, out GameDefinition revision, includeSamples: false);
+            var regions = RomFiles.Load(roms, game, out GameDefinition revision);
             Preview = revision.Boot(regions);
             // Operator settings can leave a board in service mode. Use its factory switches for the demo.
             Preview.SetDips(game.DefaultDips);
