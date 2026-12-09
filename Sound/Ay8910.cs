@@ -10,6 +10,7 @@ internal sealed class Ay8910(int clock)
     private int selected, divider, noiseCounter, envelopeCounter;
     private int noise = 1, envelopeStep, envelopeShape, attack;
     private bool envelopeHolding = true;
+    private OutputLowPass? lowPass;
 
     public int Selected => selected;
     public void Select(byte value) => selected = value & 15;
@@ -42,7 +43,26 @@ internal sealed class Ay8910(int clock)
     public int Sample()
     {
         AdvanceSample();
-        return Output(0) + Output(1) + Output(2);
+        return MixChannels();
+    }
+
+    public int SampleBandLimited()
+    {
+        const int TickLength = SampleRate * ToneDivider;
+        var filter = lowPass ??= new OutputLowPass(clock / (double)ToneDivider);
+        int remaining = clock;
+        int untilTick = TickLength - divider;
+        double sum = 0;
+        while (remaining >= untilTick)
+        {
+            sum += filter.Level * untilTick;
+            remaining -= untilTick;
+            Tick();
+            filter.Clock(MixChannels());
+            untilTick = TickLength;
+        }
+        divider = TickLength - untilTick + remaining;
+        return (int)Math.Round((sum + filter.Level * remaining) / clock);
     }
 
     public void SampleChannels(Span<int> channels)
@@ -61,6 +81,8 @@ internal sealed class Ay8910(int clock)
             Tick();
         }
     }
+
+    private int MixChannels() => Output(0) + Output(1) + Output(2);
 
     private int Output(int channel)
     {
@@ -106,6 +128,48 @@ internal sealed class Ay8910(int clock)
         {
             if ((envelopeShape & 2) != 0) attack ^= 15;
             envelopeStep = 15;
+        }
+    }
+
+    private sealed class OutputLowPass(double tickRate)
+    {
+        private const int TapCount = 47;
+        private readonly double[] taps = MakeTaps(tickRate);
+        private readonly int[] history = new int[TapCount];
+        private int newest;
+        public double Level { get; private set; }
+
+        public void Clock(int level)
+        {
+            newest = newest == 0 ? TapCount - 1 : newest - 1;
+            history[newest] = level;
+            double sum = 0;
+            for (int i = 0, at = newest; i < TapCount; i++, at++)
+            {
+                if (at == TapCount) at = 0;
+                sum += taps[i] * history[at];
+            }
+            Level = sum;
+        }
+
+        private static double[] MakeTaps(double tickRate)
+        {
+            // Filter at the AY tick rate so ultrasonic tones cannot fold into the 48 kHz mix.
+            double cutoff = Math.Min(0.4 * SampleRate / tickRate, 0.45);
+            double[] taps = new double[TapCount];
+            double sum = 0;
+            for (int i = 0; i < taps.Length; i++)
+            {
+                int distance = i - TapCount / 2;
+                double angle = Math.Tau * i / (TapCount - 1);
+                double window = 0.42 - 0.5 * Math.Cos(angle) + 0.08 * Math.Cos(2 * angle);
+                double sinc = distance == 0 ? 2 * cutoff : Math.Sin(Math.Tau * cutoff * distance) / (Math.PI * distance);
+                taps[i] = sinc * window;
+                sum += taps[i];
+            }
+            for (int i = 0; i < taps.Length; i++)
+                taps[i] /= sum;
+            return taps;
         }
     }
 }

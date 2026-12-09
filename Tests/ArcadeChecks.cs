@@ -44,6 +44,7 @@ internal static class ArcadeChecks
         DonkeyKongDac();
         DonkeyKongSoundPins();
         DonkeyKongJrSoundBank();
+        KarateChampAyOutput();
         CommandoInterruptsAndSound();
         CommandoFmPrescaler();
         BombJackInterruptsAndSound();
@@ -1776,6 +1777,33 @@ internal static class ArcadeChecks
         var board = game.Boot(roms);
         for (int i = 0; i < 90; i++) board.RunFrame(Controls.None);
         Check(AudioOscillates(board.Audio), "Donkey Kong Jr. reads both jump and DAC tables in the upper sound ROM bank");
+    }
+
+    private static void KarateChampAyOutput()
+    {
+        var game = Game("kchamp");
+        foreach (byte period in new byte[] { 0, 142 })
+        {
+            var roms = Regions(game);
+            roms["maincpu"][0] = 0x76;
+            byte[] tone = [
+                0x3e, 0, 0xd3, 1, 0x3e, period, 0xd3, 0,
+                0x3e, 7, 0xd3, 1, 0x3e, 0x3e, 0xd3, 0,
+                0x3e, 8, 0xd3, 1, 0x3e, 15, 0xd3, 0,
+                0x76
+            ];
+            tone.CopyTo(roms["soundcpu"], 0);
+            var board = game.Boot(roms);
+            board.RunFrame(Controls.None);
+            board.RunFrame(Controls.None);
+            if (period == 0)
+            {
+                foreach (short sample in board.Audio)
+                    Check(Math.Abs((int)sample) <= 8, "Karate Champ filters a period-zero AY tone out of the audible band");
+            }
+            else
+                Check(AudioOscillates(board.Audio), "Karate Champ retains a 440 Hz AY tone");
+        }
     }
 
     private static void StoreMoonCresta(byte[] rom, ReadOnlySpan<byte> code)

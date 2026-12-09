@@ -44,7 +44,8 @@ internal sealed partial class KarateChampBoard
             RunUntil(clock);
             dacCenter += (dac - dacCenter) * 0.002;
             int voice = (int)((dac - dacCenter) * 77);
-            return (short)Math.Clamp((ay1.Sample() + ay2.Sample()) / 2 + voice, short.MinValue, short.MaxValue);
+            int music = (ay1.SampleBandLimited() + ay2.SampleBandLimited()) / 2;
+            return (short)Math.Clamp(music + voice, short.MinValue, short.MaxValue);
         }
 
         private void RunUntil(long clock)
