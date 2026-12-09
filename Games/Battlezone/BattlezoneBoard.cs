@@ -14,7 +14,7 @@ internal sealed partial class BattlezoneBoard : IVectorGameBoard
 
     private readonly FlatMemoryBus bus = new();
     private readonly CPU_6502 cpu;
-    private readonly VectorGenerator vectors;
+    private readonly AtariAvg vectors;
     private readonly MathBox math = new();
     private readonly TankSound sound = new();
     private readonly HighScoreRam scores;
@@ -29,7 +29,7 @@ internal sealed partial class BattlezoneBoard : IVectorGameBoard
     private BattlezoneBoard(IReadOnlyDictionary<string, byte[]> roms)
     {
         bus.Load(0, roms["maincpu"]);
-        vectors = new VectorGenerator(bus.Memory, roms["avg:prom"]);
+        vectors = new AtariAvg(bus.Memory, roms["avg:prom"], Width, Height, AtariAvg.Board.Battlezone);
         scores = new HighScoreRam(bus.Memory.AsMemory(ScoreTable, ScoreTableLength));
         bus.OnRead = (address, _) => ReadMemory((int)address & 0x7fff);
         bus.OnWrite = WriteMemory;

@@ -19,6 +19,8 @@ internal sealed partial class ArkanoidBoard : IGameBoard, IZ80Bus
     private int watchdog, dial;
     private float dialFraction;
     private byte videoControl;
+    private byte mcuCommand = 255, mcuReply = 255, mcuPortC = 255;
+    private bool mcuReplyPending;
     private bool scoresReady, enteringName, coin, coinPressed;
     private Controls controls;
 
@@ -35,7 +37,7 @@ internal sealed partial class ArkanoidBoard : IGameBoard, IZ80Bus
             palette[i] = 0xff000000u | (uint)((colours[i] & 15) * 17 << 16 |
                 (colours[i + 0x200] & 15) * 17 << 8 | (colours[i + 0x400] & 15) * 17);
         z80 = new Z80(this);
-        mcu = new Mc68705(roms["mcu:mcu"]);
+        mcu = new Mc68705(roms["mcu:mcu"], ReadMcuPort, WriteMcuPort);
         scores = new HighScoreRam(display.AsMemory(0xf79, 0x23), work.AsMemory(0x4df, 3));
     }
 
@@ -50,9 +52,9 @@ internal sealed partial class ArkanoidBoard : IGameBoard, IZ80Bus
         {
             0xd001 or 0xd005 => sound.Read(255, (byte)dips),
             0xd00c or 0xd00d => (byte)((15 ^ Input(Controls.Start1, 1) ^ Input(Controls.Start2, 2)) |
-                (coin ? 0x10 : 0) | mcu.SemaphoreBits),
+                (coin ? 0x10 : 0) | (mcu.IrqLine ? 0 : 0x40) | (mcuReplyPending ? 0 : 0x80)),
             0xd010 or 0xd011 or 0xd014 or 0xd015 => (byte)(255 ^ Input(Controls.Fire, 5)),
-            0xd018 or 0xd019 or 0xd01c or 0xd01d => mcu.ReadReply(),
+            0xd018 or 0xd019 or 0xd01c or 0xd01d => ReadMcuReply(),
             _ => 255
         };
     }
@@ -78,12 +80,54 @@ internal sealed partial class ArkanoidBoard : IGameBoard, IZ80Bus
                 case 0xd001: sound.Write(data); break;
                 case 0xd008 or 0xd009:
                     videoControl = data;
-                    mcu.Reset((data & 0x80) == 0);
+                    ResetMcu((data & 0x80) == 0);
                     break;
                 case 0xd010 or 0xd011: watchdog = 0; break;
-                case 0xd018 or 0xd019: mcu.Send(data); break;
+                case 0xd018 or 0xd019:
+                    mcuCommand = data;
+                    if (!mcu.ResetHeld) mcu.IrqLine = true;
+                    break;
             }
         }
+    }
+
+    private byte ReadMcuReply()
+    {
+        mcuReplyPending = false;
+        return mcuReply;
+    }
+
+    private byte ReadMcuPort(int port) => port switch
+    {
+        0 => (mcuPortC & 4) == 0 ? mcuCommand : (byte)255,
+        1 => (byte)dial,
+        _ => (byte)(0xfc | (mcu.IrqLine ? 1 : 0) | (mcuReplyPending ? 0 : 2))
+    };
+
+    private void WriteMcuPort(int port, byte pins)
+    {
+        if (port != 2) return;
+
+        // PC2 acknowledges the host command on its rising edge. PC3 latches the reply on its falling edge.
+        if ((pins & 4) != 0 && (mcuPortC & 4) == 0)
+            mcu.IrqLine = false;
+        if ((pins & 8) == 0)
+        {
+            if ((mcuPortC & 8) != 0) mcuReply = mcu.ReadPort(0);
+            mcuReplyPending = true;
+        }
+        mcuPortC = pins;
+    }
+
+    private void ResetMcu(bool held)
+    {
+        if (held && !mcu.ResetHeld)
+        {
+            mcu.IrqLine = false;
+            mcuReplyPending = false;
+            mcuPortC = 255;
+        }
+        mcu.Reset(held);
     }
 
     public byte AcknowledgeInterrupt(ushort pc)
@@ -116,13 +160,12 @@ internal sealed partial class ArkanoidBoard : IGameBoard, IZ80Bus
             movement = Input(Controls.Right, 4) - Input(Controls.Left, 4);
         }
         dial = (dial + movement) & 255;
-        mcu.Dial = (byte)dial;
 
         if (++watchdog >= 128)
         {
             z80.IntLine = false;
             z80.Reset();
-            mcu.Reset(true);
+            ResetMcu(true);
             scores.Reset();
             scoresReady = enteringName = false;
             watchdog = videoControl = 0;

@@ -1,6 +1,7 @@
-namespace Arcade.KungFuMaster;
+namespace Arcade.CPU;
 
-internal sealed class Mc6803(IremSound board)
+internal sealed class Mc6803(Func<int, int> readMemory, Action<int, int> writeMemory,
+    Func<byte> readPort1, Action<int, int> writePort)
 {
     private const int C = 1, V = 2, Z = 4, N = 8, I = 16, H = 32;
     private readonly byte[] ram = new byte[256], registers = new byte[32];
@@ -37,12 +38,12 @@ internal sealed class Mc6803(IremSound board)
         {
             >= 0x80 and <= 0xff => ram[address],
             0 or 1 => direction[address],
-            2 => (ports[0] & direction[0]) | (board.ReadPort1() & ~direction[0]),
+            2 => (ports[0] & direction[0]) | (readPort1() & ~direction[0]),
             3 => ports[1] & direction[1],
             9 => timer >> 8,
             10 => timer & 255,
             < 32 => registers[address],
-            _ => board.Read(address)
+            _ => readMemory(address)
         };
     }
 
@@ -54,17 +55,17 @@ internal sealed class Mc6803(IremSound board)
             case >= 0x80 and <= 0xff: ram[address] = (byte)value; break;
             case 0 or 1:
                 direction[address] = (byte)value;
-                board.WritePort(address, ports[address] & direction[address]);
+                writePort(address, ports[address] & direction[address]);
                 break;
             case 2 or 3:
                 int port = address - 2;
                 ports[port] = (byte)value;
-                board.WritePort(port, ports[port] & direction[port]);
+                writePort(port, ports[port] & direction[port]);
                 break;
             case 9: timer = (value & 255) << 8 | (timer & 255); break;
             case 10: timer = (timer & 0xff00) | (value & 255); break;
             case < 32: registers[address] = (byte)value; break;
-            default: board.Write(address, value); break;
+            default: writeMemory(address, value); break;
         }
     }
 

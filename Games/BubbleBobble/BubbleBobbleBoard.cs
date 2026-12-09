@@ -34,7 +34,7 @@ internal sealed partial class BubbleBobbleBoard : IGameBoard, IZ80Bus
         Array.Fill(palette, 0xff000000);
         main = new Z80(this);
         sub = new Z80(new SubBus(this, roms["subcpu"]));
-        mcu = new Mc6801U4(this, roms["mcu"]);
+        mcu = new Mc6801U4(roms["mcu"], ReadMcuPort, WriteMcuPort);
         sound = new SoundBoard(roms["audiocpu"]);
         scores = new HighScoreRam(shared.AsMemory(0x654, 0x23), shared.AsMemory(0x67b, 3), shared.AsMemory(0x64c, 3));
     }
@@ -105,7 +105,12 @@ internal sealed partial class BubbleBobbleBoard : IGameBoard, IZ80Bus
 
     private int On(Controls key, int bit) => (controls & key) != 0 ? bit : 0;
 
-    private int CoinPort => 3 | ((port1 & 0x10) != 0 ? On(Controls.Coin, 4) : 0);
+    private int ReadMcuPort(int port) => port switch
+    {
+        0 => 3 | ((port1 & 0x10) != 0 ? On(Controls.Coin, 4) : 0),
+        2 => port3In,
+        _ => 255
+    };
 
     private byte ReadMcuInputs(int address) => (address & 3) switch
     {

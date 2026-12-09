@@ -10,7 +10,7 @@ internal sealed partial class TempestBoard : IVectorGameBoard
     private const int IrqPeriod = 6_144, WatchdogClocks = 131_072;
     private readonly FlatMemoryBus bus = new();
     private readonly CPU_6502 cpu;
-    private readonly VectorGenerator vectors;
+    private readonly AtariAvg vectors;
     private readonly MathBox math = new();
     private readonly Pokey pokey1 = new(), pokey2 = new();
     private readonly Earom earom = new();
@@ -29,7 +29,7 @@ internal sealed partial class TempestBoard : IVectorGameBoard
         bus.Load(0, roms["maincpu"]);
         bus.Load(0xf000, roms["maincpu"].AsSpan(0xd000, 0x1000));
         bus.Load(0x3000, roms["vectorrom"]);
-        vectors = new VectorGenerator(bus.Memory, roms["avg:prom"]);
+        vectors = new AtariAvg(bus.Memory, roms["avg:prom"], Width, Height, AtariAvg.Board.Tempest);
         Array.Fill(earom.Cells, (byte)0xff);
         scores = new HighScoreRam(earom.Cells);
         bus.OnRead = (address, _) => ReadMemory((int)address);

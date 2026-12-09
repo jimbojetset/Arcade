@@ -1,3 +1,4 @@
+using Arcade.CPU;
 using Arcade.Sound;
 
 namespace Arcade.KungFuMaster;
@@ -16,7 +17,7 @@ internal sealed class IremSound
     public IremSound(byte[] program)
     {
         this.program = program;
-        cpu = new Mc6803(this);
+        cpu = new Mc6803(Read, Write, ReadPort1, WritePort);
         cpu.Reset();
     }
 

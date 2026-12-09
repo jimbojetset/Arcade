@@ -1,4 +1,5 @@
 using Arcade.CPU.Mos6502;
+using Arcade.Hardware;
 
 namespace Arcade.Asteroids;
 
@@ -11,7 +12,7 @@ internal sealed partial class AsteroidsBoard : IVectorGameBoard
     private readonly FlatMemoryBus bus = new();
     private readonly CPU_6502 cpu;
     private readonly HighScoreRam scores;
-    private readonly VectorGenerator vectors;
+    private readonly AtariDvg vectors;
     private readonly AsteroidsSound sound = new();
     private readonly short[] samples = new short[48_000 * FrameClocks / CpuClock];
     private uint dips = Game.DefaultDips;
@@ -22,12 +23,12 @@ internal sealed partial class AsteroidsBoard : IVectorGameBoard
     private AsteroidsBoard(IReadOnlyDictionary<string, byte[]> roms)
     {
         bus.Load(0, roms["maincpu"]);
-        vectors = new VectorGenerator(ReadMemory, roms["dvg:prom"]);
+        vectors = new AtariDvg(ReadMemory, roms["dvg:prom"], Width, Height,
+            visibleYMax: 906, visibleYSpan: 789, intensityStep: 16);
         scores = new HighScoreRam(bus.Memory.AsMemory(ScoreTable, 20), bus.Memory.AsMemory(InitialsTable, 30));
         bus.OnRead = (address, _) => ReadMemory((ushort)address);
         bus.OnWrite = WriteMemory;
-        cpu = new CPU_6502(bus, CpuClock);
-        cpu.OnCyclesExecuted = AdvanceHardware;
+        cpu = new CPU_6502(bus, CpuClock) { OnCyclesExecuted = AdvanceHardware };
         cpu.ResetNow();
     }
 

@@ -1,4 +1,5 @@
 using Arcade.CPU.Mos6502;
+using Arcade.Hardware;
 
 namespace Arcade.LunarLander;
 
@@ -11,7 +12,7 @@ internal sealed partial class LunarLanderBoard : IVectorGameBoard, IHighScoreBoa
 
     private readonly FlatMemoryBus bus = new();
     private readonly CPU_6502 cpu;
-    private readonly VectorGenerator vectors;
+    private readonly AtariDvg vectors;
     private readonly LanderSound sound = new();
     private readonly short[] samples = new short[48_000 * FrameClocks / CpuClock];
     private readonly byte[] bestScore = new byte[2];
@@ -25,7 +26,8 @@ internal sealed partial class LunarLanderBoard : IVectorGameBoard, IHighScoreBoa
     private LunarLanderBoard(IReadOnlyDictionary<string, byte[]> roms)
     {
         bus.Load(0, roms["maincpu"]);
-        vectors = new VectorGenerator(ReadMemory, roms["dvg:prom"]);
+        vectors = new AtariDvg(ReadMemory, roms["dvg:prom"], Width, Height,
+            visibleYMax: 782, visibleYSpan: 801, intensityStep: 17);
         bus.OnRead = (address, _) => ReadMemory((ushort)address);
         bus.OnWrite = WriteMemory;
         cpu = new CPU_6502(bus, CpuClock);

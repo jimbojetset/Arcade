@@ -49,7 +49,7 @@ internal static class RomFiles
         }
     }
 
-    private static IReadOnlyDictionary<string, byte[]> LoadSet(string root, GameDefinition game, bool includeSamples)
+    private static Dictionary<string, byte[]> LoadSet(string root, GameDefinition game, bool includeSamples)
     {
         string folder = Path.Combine(root, game.Id);
         string archivePath = Path.Combine(folder, game.Id + ".zip");

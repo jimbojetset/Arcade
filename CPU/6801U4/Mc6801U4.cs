@@ -1,31 +1,46 @@
-namespace Arcade.MoonPatrol;
+namespace Arcade.CPU;
 
-internal sealed class Mc6803(IremSound board)
+internal sealed class Mc6801U4(byte[] program, Func<int, int> readPort, Action<int, int> writePort)
 {
     private const int C = 1, V = 2, Z = 4, N = 8, I = 16, H = 32;
     private readonly byte[] ram = new byte[256], registers = new byte[32];
-    private readonly byte[] ports = new byte[2], direction = new byte[2];
+    private readonly byte[] ports = new byte[4], direction = new byte[4];
     private int pc, sp, a, b, x, flags = 0xd0, timer;
-    private bool waiting;
+    private bool reset = true, waiting, clearPort3Flag;
     public bool Irq { get; set; }
-    public bool Nmi { get; set; }
 
-    public void Reset() => pc = ReadWord(0xfffe);
+    public void Reset(bool held)
+    {
+        if (reset == held) return;
+        reset = held;
+        if (!held)
+        {
+            pc = ReadWord(0xfffe);
+            return;
+        }
+        flags = 0xd0;
+        waiting = false;
+        timer = 0;
+        Array.Clear(direction);
+        Array.Clear(registers);
+    }
+
+    public void LatchPort3() => registers[15] |= 128;
 
     public int Step()
     {
+        if (reset) return 1;
         int cycles;
-        if (Nmi || (Irq && (flags & I) == 0))
+        if (Irq && (flags & I) == 0)
         {
             if (!waiting) PushInterrupt();
             waiting = false;
             flags |= I;
-            pc = ReadWord(Nmi ? 0xfffc : 0xfff8);
-            Nmi = false;
+            pc = ReadWord(0xfff8);
             cycles = 12;
         }
-        else cycles = waiting ? 1 : Execute(Fetch());
-
+        else
+            cycles = waiting ? 1 : Execute(Fetch());
         timer = (timer + cycles) & 65535;
         return cycles;
     }
@@ -33,40 +48,60 @@ internal sealed class Mc6803(IremSound board)
     private int Read(int address)
     {
         address &= 65535;
-        return address switch
+        switch (address)
         {
-            >= 0x80 and <= 0xff => ram[address],
-            0 or 1 => direction[address],
-            2 => (ports[0] & direction[0]) | (board.ReadPort1() & ~direction[0]),
-            3 => ports[1] & direction[1],
-            9 => timer >> 8,
-            10 => timer & 255,
-            < 32 => registers[address],
-            _ => board.Read(address)
-        };
+            case >= 0xf000: return program[address & 0xfff];
+            case >= 0x40 and <= 0xff: return ram[address];
+            case 2 or 3: return ReadPort(address - 2);
+            case 6:
+                if (clearPort3Flag)
+                {
+                    registers[15] &= 127;
+                    clearPort3Flag = false;
+                }
+                return ReadPort(2);
+            case 7: return ReadPort(3);
+            case 9 or 0x15: return timer >> 8;
+            case 10 or 0x16: return timer & 255;
+            case 15:
+                clearPort3Flag = true;
+                return registers[15];
+            case < 32: return registers[address];
+            default: return 255;
+        }
     }
+
+    private int ReadPort(int port) => (ports[port] & direction[port]) | (readPort(port) & ~direction[port]);
 
     private void Write(int address, int value)
     {
         address &= 65535;
+        if (address is >= 0x40 and <= 0xff)
+        {
+            ram[address] = (byte)value;
+            return;
+        }
+
         switch (address)
         {
-            case >= 0x80 and <= 0xff: ram[address] = (byte)value; break;
-            case 0 or 1:
-                direction[address] = (byte)value;
-                board.WritePort(address, ports[address] & direction[address]);
+            case 0 or 1 or 4 or 5:
+                int index = address < 2 ? address : address - 2;
+                direction[index] = (byte)value;
+                UpdatePort(index);
                 break;
-            case 2 or 3:
-                int port = address - 2;
+            case 2 or 3 or 6 or 7:
+                int port = address < 4 ? address - 2 : address - 4;
                 ports[port] = (byte)value;
-                board.WritePort(port, ports[port] & direction[port]);
+                UpdatePort(port);
                 break;
-            case 9: timer = (value & 255) << 8 | (timer & 255); break;
-            case 10: timer = (timer & 0xff00) | (value & 255); break;
+            case 9 or 0x15: timer = (value & 255) << 8 | (timer & 255); break;
+            case 10 or 0x16: timer = (timer & 0xff00) | (value & 255); break;
+            case 15: registers[15] = (byte)((registers[15] & 128) | (value & 127)); break;
             case < 32: registers[address] = (byte)value; break;
-            default: board.Write(address, value); break;
         }
     }
+
+    private void UpdatePort(int port) => writePort(port, ports[port] | (direction[port] ^ 255));
 
     private int Fetch()
     {

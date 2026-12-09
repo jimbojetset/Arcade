@@ -11,7 +11,7 @@ internal sealed partial class AsteroidsDeluxeBoard : IVectorGameBoard
     private const int WatchdogClocks = 131_072;
     private readonly FlatMemoryBus bus = new();
     private readonly CPU_6502 cpu;
-    private readonly VectorGenerator vectors;
+    private readonly AtariDvg vectors;
     private readonly Pokey pokey = new();
     private readonly DiscreteSound discrete = new();
     private readonly Earom earom = new();
@@ -26,7 +26,8 @@ internal sealed partial class AsteroidsDeluxeBoard : IVectorGameBoard
     private AsteroidsDeluxeBoard(IReadOnlyDictionary<string, byte[]> roms)
     {
         bus.Load(0, roms["maincpu"]);
-        vectors = new VectorGenerator(ReadMemory, roms["dvg:prom"]);
+        vectors = new AtariDvg(ReadMemory, roms["dvg:prom"], Width, Height,
+            visibleYMax: 906, visibleYSpan: 789, intensityStep: 16, bluePhosphor: true);
         scores = new HighScoreRam(earom.Cells);
         bus.OnRead = (address, _) => ReadMemory((ushort)address);
         bus.OnWrite = WriteMemory;
