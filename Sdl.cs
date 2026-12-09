@@ -634,29 +634,6 @@ internal sealed unsafe partial class Sdl : IDisposable
         return image;
     }
 
-    public void DrawAttractArtwork(int index)
-    {
-        if (!SDL_GetRenderOutputSize(renderer, out int width, out int height))
-            throw Error("SDL attract artwork size");
-        if (width <= 0 || height <= 0)
-            return;
-
-        Colour(0x0d1423);
-        SDL_RenderClear(renderer);
-        if (banners[index] != 0)
-        {
-            float size = Math.Min(width, height) * 0.86f;
-            var artwork = new Rect((width - size) / 2, (height - size) / 2, size, size);
-            Fill(artwork.X - 2, artwork.Y - 2, size + 4, size + 4, 0xffd477);
-            if (!SDL_SetTextureAlphaMod(banners[index], 255) ||
-                !SDL_RenderTexture(renderer, banners[index], null, &artwork))
-                throw Error("SDL attract artwork draw");
-        }
-        if (audioMuted)
-            DrawMuteIcon();
-        SDL_RenderPresent(renderer);
-    }
-
     public void DrawMenu(GameDefinition[] games, RomStatus[] status, MenuCarousel menu, string? message,
         bool showControls = false)
     {

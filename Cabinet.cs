@@ -427,12 +427,10 @@ internal static class Cabinet
                 if (attract.Advance(status, now, start: sdl.StartAttractAction && !wokeMenu))
                 {
                     sdl.ClearAudio();
-                    sdl.SetGame(attract.Preview is null ? null : Games[attract.GameIndex]);
+                    sdl.SetGame(Games[attract.GameIndex]);
                     nextFrame = clock.Elapsed.TotalSeconds;
                 }
-                if (attract.GameIndex < 0)
-                    sdl.DrawMenu(Games, status, menu, message, showControls);
-                else if (attract.Preview is { } preview)
+                if (attract.Preview is { } preview)
                 {
                     GameDefinition game = Games[attract.GameIndex];
                     sdl.SetVectorViewport(game, preview);
@@ -442,7 +440,7 @@ internal static class Cabinet
                     frameRate = game.FrameRate;
                 }
                 else
-                    sdl.DrawAttractArtwork(attract.GameIndex);
+                    sdl.DrawMenu(Games, status, menu, message, showControls);
             }
             else
             {

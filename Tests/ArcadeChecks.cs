@@ -11,6 +11,7 @@ internal static class ArcadeChecks
         RomLoading();
         MenuNavigation();
         AttractModeCycle();
+        AttractModeShowsAllGames();
         MenuControlCards();
         DirectLaunchArguments();
         MsPacManDaughterboard();
@@ -694,30 +695,49 @@ internal static class ArcadeChecks
 
     private static void AttractModeCycle()
     {
+        Check(Cabinet.Games.All(game => AttractBoot.ReadyFrame(game.Id) > 0),
+            "every cabinet game has a measured attract entry point");
         var root = Directory.CreateTempSubdirectory("arcade-attract-");
+        using var secondStarted = new ManualResetEventSlim();
+        using var finishSecondBoot = new ManualResetEventSlim();
+        AttractTestBoard? bootingSecond = null;
         try
         {
             GameDefinition[] games = [
-                new("absent", "Absent", 1980, "Test", 1, 1, 0, 60, [], _ => new AttractTestBoard()),
-                new("first", "First", 1981, "Test", 1, 1, 0, 60, [], _ => new AttractTestBoard()) { DefaultDips = 7 },
-                new("second", "Second", 1982, "Test", 1, 1, 0, 60, [], _ => new AttractTestBoard())
+                new("invaders", "Absent", 1980, "Test", 1, 1, 0, 60, [], _ => new AttractTestBoard()),
+                new("asteroid", "First", 1981, "Test", 1, 1, 0, 60, [], _ => new AttractTestBoard()) { DefaultDips = 7 },
+                new("pacman", "Second", 1982, "Test", 1, 1, 0, 60, [], _ =>
+                {
+                    var board = new AttractTestBoard();
+                    bootingSecond = board;
+                    secondStarted.Set();
+                    if (!finishSecondBoot.Wait(TimeSpan.FromSeconds(5)))
+                        throw new InvalidOperationException("Timed out waiting to finish the fixture boot.");
+                    return board;
+                })
             ];
-            Directory.CreateDirectory(Path.Combine(root.FullName, "first"));
-            Directory.CreateDirectory(Path.Combine(root.FullName, "second"));
+            Directory.CreateDirectory(Path.Combine(root.FullName, games[1].Id));
+            Directory.CreateDirectory(Path.Combine(root.FullName, games[2].Id));
             RomStatus[] status = games.Select(game => RomFiles.Check(root.FullName, game)).ToArray();
             RomStatus[] firstOnly = [status[0], status[1], default];
             using var attract = new AttractMode(root.FullName, games);
+            var timeout = TimeSpan.FromSeconds(5);
             Check(!attract.Advance(status, now: 59), "attract waits for an idle menu");
             Check(!attract.Wake(59) && !attract.Advance(status, now: 60), "input postpones attract mode");
-            Check(attract.Advance(firstOnly, now: 119) && attract.GameIndex == 1 && attract.Preview is null,
-                "attract skips missing ROMs and shows artwork first");
-            Check(attract.Advance(firstOnly, now: 123) && attract.Preview is AttractTestBoard { Dips: 7 },
-                "attract starts a fresh board with factory DIP switches");
+            Check(SpinWait.SpinUntil(() => attract.Advance(firstOnly, now: 119), timeout) && attract.GameIndex == 1,
+                "attract starts with a game whose ROMs are ready");
             var first = (AttractTestBoard)attract.Preview!;
-            Check(attract.Advance(status, now: 153) && first.Disposed && attract.GameIndex == 2,
-                "attract closes the first preview and avoids repeating it when another game is ready");
-            Check(attract.Advance(status, now: 157), "attract boots the second preview");
+            Check(first.Dips == 7 && first.Frames == AttractBoot.ReadyFrame(games[1].Id),
+                "the first board uses factory DIP switches and finishes its offscreen warmup");
+            Check(!attract.Advance(status, now: 120) && secondStarted.Wait(timeout),
+                "the next game begins warming while the first demo runs");
+            Check(!attract.Advance(status, now: 150) && attract.Preview == first && !first.Disposed,
+                "an overdue demo stays on screen until the next game finishes warming");
+            finishSecondBoot.Set();
+            Check(SpinWait.SpinUntil(() => attract.Advance(status, now: 151), timeout) && first.Disposed && attract.GameIndex == 2,
+                "attract switches straight to a different ready demo");
             var second = (AttractTestBoard)attract.Preview!;
+            Check(second.Frames == AttractBoot.ReadyFrame(games[2].Id), "the second board is already in its demo");
             Check(attract.Wake(158) && second.Disposed && attract.GameIndex == -1 && attract.Preview is null &&
                 !attract.Advance(status, now: 217), "waking releases the preview and restarts the idle timer");
 
@@ -726,16 +746,57 @@ internal static class ArcadeChecks
                 "the menu stays visible when no ROM sets are ready");
 
             using var manual = new AttractMode(root.FullName, games);
-            Check(manual.Advance(status, now: 1, start: true) && manual.GameIndex is 1 or 2,
-                "manual attract start bypasses the menu idle timeout");
-            int current = manual.GameIndex;
-            Check(manual.Advance(status, now: 1) && manual.Preview is not null, "manual start boots the demo immediately");
-            Check(!manual.Advance(status, now: 2, start: true) && manual.GameIndex == current,
-                "another start request leaves the current showcase running");
-            RomStatus[] currentOnly = new RomStatus[games.Length];
-            currentOnly[current] = status[current];
-            Check(manual.Advance(currentOnly, now: 35) && manual.GameIndex == current,
-                "attract repeats the sole ready game");
+            Check(SpinWait.SpinUntil(() => manual.Advance(firstOnly, now: 1, start: true), timeout) && manual.GameIndex == 1,
+                "manual attract start bypasses the menu idle timeout and waits for a warmed board");
+            IGameBoard? solePreview = manual.Preview;
+            Check(!manual.Advance(firstOnly, now: 35, start: true) && manual.Preview == solePreview,
+                "attract keeps the sole ready game running without rebooting it");
+
+            secondStarted.Reset();
+            finishSecondBoot.Reset();
+            RomStatus[] secondOnly = [default, default, status[2]];
+            using var interrupted = new AttractMode(root.FullName, games);
+            Check(!interrupted.Advance(secondOnly, now: 1, start: true) && secondStarted.Wait(timeout),
+                "the first game stays offscreen while its board boots");
+            var cancelled = bootingSecond!;
+            Check(interrupted.Wake(2) && interrupted.Preview is null, "input cancels an unfinished first preload");
+            finishSecondBoot.Set();
+            Check(SpinWait.SpinUntil(() => cancelled.Disposed, timeout), "a cancelled preload releases its board");
+        }
+        finally
+        {
+            finishSecondBoot.Set();
+            root.Delete(recursive: true);
+        }
+    }
+
+    private static void AttractModeShowsAllGames()
+    {
+        var root = Directory.CreateTempSubdirectory("arcade-attract-order-");
+        try
+        {
+            GameDefinition[] games = new[] { "asteroid", "pacman", "invaders", "centiped" }
+                .Select(id => new GameDefinition(id, id, 1980, "Test", 1, 1, 0, 60, [], _ => new AttractTestBoard()))
+                .ToArray();
+            foreach (var game in games)
+                Directory.CreateDirectory(Path.Combine(root.FullName, game.Id));
+            RomStatus[] status = games.Select(game => RomFiles.Check(root.FullName, game)).ToArray();
+            using var attract = new AttractMode(root.FullName, games);
+            double now = 60;
+            int previous = -1;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                var shown = new HashSet<int>();
+                for (int slot = 0; slot < games.Length; slot++)
+                {
+                    Check(SpinWait.SpinUntil(() => attract.Advance(status, now), TimeSpan.FromSeconds(5)),
+                        "attract has a warmed game at each handoff");
+                    Check(shown.Add(attract.GameIndex), "each ready game appears once per attract pass");
+                    Check(attract.GameIndex != previous, "attract avoids repeats across pass boundaries");
+                    previous = attract.GameIndex;
+                    now += 30;
+                }
+            }
         }
         finally
         {
@@ -745,13 +806,15 @@ internal static class ArcadeChecks
 
     private sealed class AttractTestBoard : IGameBoard, IDisposable
     {
+        private volatile bool disposed;
         public uint Dips { get; private set; }
-        public bool Disposed { get; private set; }
+        public int Frames { get; private set; }
+        public bool Disposed => disposed;
         public uint[] Pixels { get; } = new uint[1];
         public ReadOnlySpan<short> Audio => [];
         public void SetDips(uint settings) => Dips = settings;
-        public void RunFrame(Controls controls) { }
-        public void Dispose() => Disposed = true;
+        public void RunFrame(Controls controls) => Frames++;
+        public void Dispose() => disposed = true;
     }
 
     private static void MenuControlCards()
@@ -2045,8 +2108,6 @@ internal static class ArcadeChecks
         var game = Game("pacman");
         var board = game.Boot(Regions(game));
         board.RunFrame(Controls.None);
-        sdl.LoadBanners(Cabinet.Games);
-        sdl.DrawAttractArtwork(Array.IndexOf(Cabinet.Games, game));
         sdl.SetGame(game);
         sdl.DrawGame(game, board.Pixels);
         sdl.PlayAudio(board.Audio);
