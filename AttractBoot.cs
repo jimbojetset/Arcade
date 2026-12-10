@@ -14,7 +14,7 @@ internal static class AttractBoot
         "missile" => 62,
         "mooncrst" => 61,
         "bzone" => 83,
-        "falconz" => 306,
+        "phoenix" => 181,
         "defender" => 962,
         "scramble" => 243,
         "astdelux" => 62,

@@ -20,7 +20,7 @@ internal sealed record GameControlCard(string[][] Rows, string Footer = "5: Coin
         ["mooncrst"] = SidewaysShooter,
         ["bzone"] = new([["Drive", "Up / Down"], ["Turn", "Left / Right"], ["Fire", "Z"]],
             "5: Coin (two by default)     1: Start"),
-        ["falconz"] = new([["Move", "Left / Right"], ["Fire", "Z"], ["Shield", "X"]]),
+        ["phoenix"] = new([["Move", "Left / Right"], ["Fire", "Z"], ["Shield", "X"]]),
         ["defender"] = new([["Climb / Dive", "Up / Down"], ["Thrust / Reverse", "Left / Right"], ["Fire", "Z"],
             ["Smart bomb / Hyperspace", "X / C"]]),
         ["scramble"] = new([["Fly", "Arrow keys"], ["Fire", "Z"], ["Drop bombs", "X"]]),

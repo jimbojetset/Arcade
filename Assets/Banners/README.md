@@ -19,7 +19,7 @@ The built-in ImageGen tool generated transparent title plates. Each plate uses n
 
 | Additional banner | Marquee reference | Gameplay source |
 | --- | --- | --- |
-| PHOENIX (`falconz`) | [Centuri Phoenix marquee](https://images.launchbox-app.com/d1bbba1a-677d-492c-ba51-531f2cf816d1.jpg) | Captured from the Digimatic Falcon Z80 ROM set |
+| PHOENIX (`phoenix`) | [Centuri Phoenix marquee](https://images.launchbox-app.com/d1bbba1a-677d-492c-ba51-531f2cf816d1.jpg) | Captured from the Amstar set 1 ROMs |
 
 ## ImageGen prompts
 

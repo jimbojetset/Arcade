@@ -32,6 +32,7 @@ internal static class ArcadeChecks
         TwinStickBoards();
         GalagaCocktailCharacters();
         PhoenixVideoPages();
+        PhoenixCpuFlags();
         NmiBoards();
         PacManVector();
         InvadersPortsAndInterrupts();
@@ -621,7 +622,7 @@ internal static class ArcadeChecks
 
     private static void MenuNavigation()
     {
-        string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "missile", "mooncrst", "bzone", "falconz", "defender",
+        string[] order = ["invaders", "llander", "galaxian", "asteroid", "pacman", "missile", "mooncrst", "bzone", "phoenix", "defender",
             "scramble", "astdelux", "centiped", "frogger", "dkong", "galaga", "tempest", "zaxxon", "mspacman", "robotron", "mpatrol", "dkongjr", "timeplt", "starwars",
             "trackfld", "bombjack", "kchamp", "1942", "kungfum", "yiear", "commando", "gauntlet", "suprmrio", "arkanoid", "bublbobl", "rampage", "outrun", "rthunder", "roadblst", "goldnaxe"];
         Check(Cabinet.Games.Select(game => game.Id).SequenceEqual(order), "menu release order");
@@ -902,7 +903,12 @@ internal static class ArcadeChecks
         CheckPins("commando", 0x9fa6, bus => bus.ReadMemory(0xc003), 0xa6);
         CheckPins("commando", 0x9fa6, bus => bus.ReadMemory(0xc004), 0x9f);
 
-        CheckPins("falconz", 0x11d, bus => bus.ReadMemory(0x7800), 0x9d);
+        var phoenix = Game("phoenix");
+        var phoenixBoard = phoenix.Boot(Regions(phoenix));
+        var phoenixBus = (I8085Bus)phoenixBoard;
+        Check(phoenixBus.ReadMemory(0x7800) == 0xe0, "Phoenix uses the Amstar factory DIP settings");
+        phoenixBoard.SetDips(0x11d);
+        Check(phoenixBus.ReadMemory(0x7800) == 0x9d, "Phoenix applies switch bits at the hardware pins");
 
         CheckPins("mpatrol", 0xfdff, bus => bus.ReadMemory(0xd003), 0xff);
         CheckPins("kungfum", 0x7dff, bus => bus.ReadPort(4), 0x7d);
@@ -1009,14 +1015,14 @@ internal static class ArcadeChecks
 
     private static void PhoenixVideoPages()
     {
-        var game = Game("falconz");
+        var game = Game("phoenix");
         var roms = Regions(game);
         roms["maincpu"][0] = 0x76;
         roms["fgtiles"][8] = 1;
         roms["proms"][0x28] = 7;
         roms["proms"][0x128] = 7;
         var board = game.Boot(roms);
-        var bus = (IZ80Bus)board;
+        var bus = (I8085Bus)board;
         bus.WriteMemory(0x4000, 0x20);
         bus.WriteMemory(0x53ff, 1);
         bus.WriteMemory(0x4000, 1);
@@ -1027,6 +1033,22 @@ internal static class ArcadeChecks
         Check(bus.ReadMemory(0x73ff) == 0x7f, "Phoenix shield uses its own input pin");
         bus.WriteMemory(0x5000, 0);
         Check(bus.ReadMemory(0x4000) == 0x20, "Phoenix video pages retain separate RAM");
+    }
+
+    private static void PhoenixCpuFlags()
+    {
+        var game = Game("phoenix");
+        var roms = Regions(game);
+        byte[] program =
+        [
+            0x3e, 0x09, 0xc6, 0x09, 0x27, 0xea, 0x09, 0x00, 0x76,
+            0x32, 0x80, 0x43, 0x76
+        ];
+        program.CopyTo(roms["maincpu"], 0);
+        var board = game.Boot(roms);
+        board.RunFrame(Controls.None);
+        Check(((I8085Bus)board).ReadMemory(0x4380) == 0x18,
+            "Phoenix uses the 8085 decimal adjust and even parity branch for BCD scores");
     }
 
     private static void WireGauntletProgram(byte[] sockets, int start, ReadOnlySpan<byte> program)
@@ -1077,7 +1099,7 @@ internal static class ArcadeChecks
                 roms["chars"][16] = 8;
                 roms["proms"][194] = 15;
                 break;
-            case "falconz":
+            case "phoenix":
                 PutTile(0x4000);
                 roms["fgtiles"][8] = 1;
                 roms["proms"][0x28] = 7;
@@ -1963,20 +1985,25 @@ internal static class ArcadeChecks
         commandoRoms["maincpu"][0] = commandoRoms["audiocpu"][0] = 0x76;
         CheckScore(commando.Boot(commandoRoms), [(0xee5a, 0x2e)], [(0xee0b, 0x0b), (0xee98, 0x5c)], 0x5e);
 
-        var phoenix = Game("falconz");
+        var phoenix = Game("phoenix");
         var phoenixRoms = Regions(phoenix);
         phoenixRoms["maincpu"][0] = 0x76;
         CheckScore(phoenix.Boot(phoenixRoms),
-            [(0x41e0, 0x20), (0x41c0, 0x20), (0x41a0, 0x20), (0x4180, 0x20),
-                (0x4160, 0x20), (0x4140, 0x20), (0x4300, 0x20), (0x42e0, 0x20),
-                (0x42c0, 0x20), (0x42a0, 0x20), (0x4280, 0x20), (0x4260, 0x20),
-                (0x40c0, 0x20), (0x40a0, 0x20), (0x4080, 0x20), (0x4060, 0x20),
-                (0x4040, 0x20), (0x4020, 0x20)],
-            [(0x4389, 0), (0x41c0, 4), (0x4381, 9), (0x4385, 18)], 27);
+            [(0x41e1, 0x20), (0x41c1, 0x20), (0x41a1, 0x20), (0x4181, 0x20),
+                (0x4161, 0x20), (0x4141, 0x20), (0x4301, 0x20), (0x42e1, 0x20),
+                (0x42c1, 0x20), (0x42a1, 0x20), (0x4281, 0x20), (0x4261, 0x20),
+                (0x40c1, 0x20), (0x40a1, 0x20), (0x4081, 0x20), (0x4061, 0x20),
+                (0x4041, 0x20), (0x4021, 0x20)],
+            [(0x4389, 0), (0x41c1, 4), (0x4381, 9), (0x4385, 18)], 27);
 
         static void CheckScore(IGameBoard board, (ushort, byte)[] ready, (ushort, int)[] fields, int length)
         {
-            var bus = (IZ80Bus)board;
+            (Action<ushort, byte> Write, Func<ushort, byte> Read) scoreBus = board switch
+            {
+                I8085Bus intel => (intel.WriteMemory, intel.ReadMemory),
+                IZ80Bus z80 => (z80.WriteMemory, z80.ReadMemory),
+                _ => throw new InvalidOperationException("Expected an 8-bit score bus")
+            };
             var scores = board.HighScores!;
             var data = new byte[length];
             foreach (var (address, index) in fields)
@@ -1984,14 +2011,14 @@ internal static class ArcadeChecks
             Check(scores.TryRestoreHighScores(data), "replacement board accepts its full score table");
             board.RunFrame(Controls.None);
             Check(scores.ReadHighScores().IsEmpty, "replacement board waits for its table to initialize");
-            foreach (var (address, value) in ready) bus.WriteMemory(address, value);
+            foreach (var (address, value) in ready) scoreBus.Write(address, value);
             board.RunFrame(Controls.None);
             Check(scores.ReadHighScores().SequenceEqual(data), "replacement board restores the score table");
             foreach (var (address, index) in fields)
-                Check(bus.ReadMemory(address) == data[index], "replacement board restores each score RAM region");
+                Check(scoreBus.Read(address) == data[index], "replacement board restores each score RAM region");
 
             var (first, field) = fields[0];
-            bus.WriteMemory(first, 0x12);
+            scoreBus.Write(first, 0x12);
             for (int frame = 0; frame < 60; frame++) board.RunFrame(Controls.None);
             Check(scores.ReadHighScores()[field] == 0x12, "replacement board captures a changed score");
         }

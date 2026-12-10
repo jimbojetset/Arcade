@@ -1,6 +1,6 @@
 # Arcade
 
-Arcade is a desktop emulator for 40 games, built with .NET 10 and SDL 3 using shared Z80, 6502, 6809, 6808, 68000, 68010 and Ricoh RP2A03 CPU cores.
+Arcade is a desktop emulator for 40 games, built with .NET 10 and SDL 3 using shared Z80, 8085, 6502, 6809, 6808, 68000, 68010 and Ricoh RP2A03 CPU cores.
 
 ## Getting started
 
@@ -40,7 +40,7 @@ To add a game to the menu, set its `ReleaseYear`, put its definition in release 
 - [Missile Command](ROMs/missile/README.md)
 - [Moon Cresta](ROMs/mooncrst/README.md)
 - [Battlezone](ROMs/bzone/README.md)
-- [Phoenix](ROMs/falconz/README.md)
+- [Phoenix](ROMs/phoenix/README.md)
 - [Defender](ROMs/defender/README.md)
 - [Scramble](ROMs/scramble/README.md)
 - [Asteroids Deluxe](ROMs/astdelux/README.md)

@@ -2,23 +2,23 @@ using Arcade.CPU;
 
 namespace Arcade.Phoenix;
 
-internal sealed partial class PhoenixBoard : IGameBoard, IZ80Bus
+internal sealed partial class PhoenixBoard : IGameBoard, I8085Bus
 {
     private const int Width = 256, Height = 208;
     private const int LineClocks = 176, FrameClocks = LineClocks * 256;
     private const int SoundClocks = 1375, SoundSamples = 24;
     private static readonly int[] ScoreDigits =
     [
-        0x1e0, 0x1c0, 0x1a0, 0x180, 0x160, 0x140,
-        0x300, 0x2e0, 0x2c0, 0x2a0, 0x280, 0x260,
-        0x0c0, 0x0a0, 0x080, 0x060, 0x040, 0x020
+        0x1e1, 0x1c1, 0x1a1, 0x181, 0x161, 0x141,
+        0x301, 0x2e1, 0x2c1, 0x2a1, 0x281, 0x261,
+        0x0c1, 0x0a1, 0x081, 0x061, 0x041, 0x021
     ];
 
     private readonly byte[] program, foreground, background;
     private readonly byte[][] ram = [new byte[0x1000], new byte[0x1000]];
     private readonly uint[] palette;
     private readonly short[] samples = new short[(FrameClocks * SoundSamples + SoundClocks - 1) / SoundClocks];
-    private readonly Z80 cpu;
+    private readonly Intel8085 cpu;
     private readonly SoundCircuit sound = new();
     private readonly HighScoreRam scores;
     private long frameStart, soundSamples, frame, scoreWrite;
@@ -37,7 +37,7 @@ internal sealed partial class PhoenixBoard : IGameBoard, IZ80Bus
         foreground = DecodeTiles(roms["fgtiles"]);
         background = DecodeTiles(roms["bgtiles"]);
         palette = DecodePalette(roms["proms"]);
-        cpu = new Z80(this);
+        cpu = new Intel8085(this);
 
         var regions = new List<Memory<byte>>();
         int[] bcd = [0x389, 0x381, 0x385];
@@ -74,7 +74,7 @@ internal sealed partial class PhoenixBoard : IGameBoard, IZ80Bus
         {
             int offset = address & 0xfff;
             if (page == 0 && ram[0][offset] != value &&
-                (offset is >= 0x381 and < 0x38c || (offset & 31) == 0 && Array.IndexOf(ScoreDigits, offset) >= 0))
+                (offset is >= 0x381 and < 0x38c || (offset & 31) == 1 && Array.IndexOf(ScoreDigits, offset) >= 0))
                 scoreWrite = frame;
             ram[page][offset] = value;
             return;
