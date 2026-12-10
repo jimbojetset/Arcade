@@ -80,3 +80,4 @@ The square carousel banner pairs the [arcade cabinet marquee](https://adb.arcade
 ## Vs. Super Mario Bros.
 
 The banner combines Nintendo's [arcade marquee](https://gamesdb.launchbox-app.com/games/images/12396-vs-super-mario-bros) with a World 1-1 frame captured in Arcade from the SM4-4 E ROMs.
+
