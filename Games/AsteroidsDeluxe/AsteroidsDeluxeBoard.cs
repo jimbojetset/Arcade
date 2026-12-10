@@ -12,7 +12,7 @@ internal sealed partial class AsteroidsDeluxeBoard : IVectorGameBoard
     private readonly FlatMemoryBus bus = new();
     private readonly CPU_6502 cpu;
     private readonly AtariDvg vectors;
-    private readonly AtariPokey pokey = new(CpuClock);
+    private readonly AtariPokey pokey = new(CpuClock, scanPots: true);
     private readonly DiscreteSound discrete = new();
     private readonly Earom earom = new();
     private readonly HighScoreRam scores;
@@ -56,7 +56,6 @@ internal sealed partial class AsteroidsDeluxeBoard : IVectorGameBoard
             >= 0x2000 and <= 0x2007 => ReadInput0(offset & 7),
             >= 0x2400 and <= 0x2407 => ReadInput1(offset & 7),
             >= 0x2800 and <= 0x2803 => (byte)(0xfc | (dips >> (2 * (3 - (offset & 3))) & 3)),
-            0x2c08 => (byte)(dips >> 8),
             >= 0x2c00 and <= 0x2c0f => pokey.Read(offset & 15),
             >= 0x2c40 and <= 0x2c7f => earom.Data,
             >= 0x4000 and < 0x5800 or >= 0x6000 => bus.Memory[offset],
@@ -76,6 +75,7 @@ internal sealed partial class AsteroidsDeluxeBoard : IVectorGameBoard
             case < 0x400:
                 bus.Memory[swapped ? offset ^ 0x100 : offset] = data;
                 break;
+            case 0x2c0b: pokey.StartPots((byte)~(dips >> 8)); break;
             case >= 0x2c00 and <= 0x2c0f: pokey.Write(offset & 15, data); break;
             case 0x3000: vectors.Start(clock); break;
             case >= 0x3200 and <= 0x323f: earom.Load(offset, data); break;

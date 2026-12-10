@@ -234,7 +234,15 @@ internal static class ArcadeChecks
                     Check(bus.ReadByte(0x2003) == 0x80 && bus.ReadByte(0x2004) == 0x80 &&
                         bus.ReadByte(0x2405) == 0x80 && bus.ReadByte(0x2406) == 0x80,
                         "Asteroids Deluxe reads shields, fire, thrust and rotation");
-                    Check(bus.ReadByte(0x2c08) == (byte)(game.DefaultDips >> 8), "Asteroids Deluxe reads coinage through the POKEY");
+                    bus.WriteByte(0x2c0f, 7);
+                    bus.WriteByte(0x2c0b, 0);
+                    Check(bus.ReadByte(0x2c08) == (byte)(game.DefaultDips >> 8),
+                        "Asteroids Deluxe reads coinage during the POKEY scan");
+                    board.RunFrame(Controls.None);
+                    Check(bus.ReadByte(0x2c08) == 0, "Asteroids Deluxe self-test sees the POKEY scan complete");
+                    bus.WriteByte(0x2c0b, 0);
+                    Check(bus.ReadByte(0x2c08) == (byte)(game.DefaultDips >> 8),
+                        "Asteroids Deluxe can scan the DIP bank again");
                     bus.WriteByte(0x200, 27);
                     bus.WriteByte(0x3c04, 0x80);
                     Check(bus.ReadByte(0x300) == 27, "Asteroids Deluxe swaps the two player RAM banks");
