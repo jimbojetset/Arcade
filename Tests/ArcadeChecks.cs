@@ -737,43 +737,43 @@ internal static class ArcadeChecks
             Check(!attract.Advance(firstOnly, now: 119) &&
                 attract.ScrollingMenu is { Selected: 0, Offset: 0 } && attract.Preview is null,
                 "attract starts on the current menu position");
-            Check(!attract.Advance(firstOnly, now: 119.125) &&
+            Check(!attract.Advance(firstOnly, now: 119.25) &&
                 attract.ScrollingMenu is { Selected: 0, Offset: 0.25f },
-                "attract scrolls a quarter of the way to its target in an eighth of a second");
-            Check(!attract.Advance(firstOnly, now: 119.5) &&
+                "attract scrolls a quarter of the way to its target in a quarter of a second");
+            Check(!attract.Advance(firstOnly, now: 120) &&
                 attract.ScrollingMenu is { Selected: 1, Offset: 0 },
-                "attract centres the next game after half a second per banner");
-            Check(!attract.Advance(firstOnly, now: 119.99) && attract.BlackOpacity(119.99) == 0 &&
+                "attract centres the next game after one second per banner");
+            Check(!attract.Advance(firstOnly, now: 120.49) && attract.BlackOpacity(120.49) == 0 &&
                 attract.ScrollingMenu is { Selected: 1, Offset: 0 },
                 "attract holds the target banner for half a second before fading");
-            Check(WaitForFade(attract, firstOnly, 120) && attract.ScrollingMenu is { Selected: 1, Offset: 0 } &&
-                attract.Advance(firstOnly, now: 120.5) && attract.GameIndex == 1 && attract.ScrollingMenu is null,
+            Check(WaitForFade(attract, firstOnly, 120.5) && attract.ScrollingMenu is { Selected: 1, Offset: 0 } &&
+                attract.Advance(firstOnly, now: 121) && attract.GameIndex == 1 && attract.ScrollingMenu is null,
                 "attract fades directly from the target banner to its warmed demo");
             var first = (AttractTestBoard)attract.Preview!;
-            Check(attract.BlackOpacity(120.5) == 255 && attract.BlackOpacity(120.75) == 128 &&
-                attract.BlackOpacity(121) == 0, "the first demo fades in over half a second");
+            Check(attract.BlackOpacity(121) == 255 && attract.BlackOpacity(121.25) == 128 &&
+                attract.BlackOpacity(121.5) == 0, "the first demo fades in over half a second");
             Check(first.Dips == 7 && first.Frames == AttractBoot.ReadyFrame(games[1].Id),
                 "the first board uses factory DIP switches and finishes its offscreen warmup");
-            Check(!attract.Advance(status, now: 121) && secondStarted.Wait(timeout),
+            Check(!attract.Advance(status, now: 121.5) && secondStarted.Wait(timeout),
                 "the next game begins warming while the first demo runs");
-            Check(!attract.Advance(status, now: 150.99) && attract.Preview == first && attract.BlackOpacity(150.99) == 0,
+            Check(!attract.Advance(status, now: 151.49) && attract.Preview == first && attract.BlackOpacity(151.49) == 0,
                 "the demo runs for its full duration before fading");
-            Check(!attract.Advance(status, now: 151) && attract.BlackOpacity(151.25) == 128,
+            Check(!attract.Advance(status, now: 151.5) && attract.BlackOpacity(151.75) == 128,
                 "the outgoing demo fades while the next game finishes warming");
-            Check(!attract.Advance(status, now: 151.5) && first.Disposed && attract.Preview is null &&
-                attract.ScrollingMenu is { Selected: 1, Offset: 0 } && attract.BlackOpacity(151.5) == 255,
+            Check(!attract.Advance(status, now: 152) && first.Disposed && attract.Preview is null &&
+                attract.ScrollingMenu is { Selected: 1, Offset: 0 } && attract.BlackOpacity(152) == 255,
                 "the menu fades in on the game that just played");
-            Check(!attract.Advance(status, now: 151.75) && attract.ScrollingMenu is { Selected: 1, Offset: 0 },
+            Check(!attract.Advance(status, now: 152.25) && attract.ScrollingMenu is { Selected: 1, Offset: 0 },
                 "the last game's banner stays centred during the menu fade-in");
-            Check(!attract.Advance(status, now: 152.25) && attract.ScrollingMenu is { Selected: 2, Offset: -0.5f } &&
-                attract.BlackOpacity(152.25) == 0, "the menu scrolls to the next game as soon as it has faded in");
-            Check(!attract.Advance(status, now: 152.5) && attract.ScrollingMenu is { Selected: 2, Offset: 0 },
+            Check(!attract.Advance(status, now: 153) && attract.ScrollingMenu is { Selected: 2, Offset: -0.5f } &&
+                attract.BlackOpacity(153) == 0, "the menu scrolls to the next game as soon as it has faded in");
+            Check(!attract.Advance(status, now: 153.5) && attract.ScrollingMenu is { Selected: 2, Offset: 0 },
                 "the menu stops with the next game's banner centred");
-            Check(!attract.Advance(status, now: 153) && attract.BlackOpacity(153) == 0,
+            Check(!attract.Advance(status, now: 154) && attract.BlackOpacity(154) == 0,
                 "the centred banner stays visible if the next demo is still loading");
             finishSecondBoot.Set();
-            Check(WaitForFade(attract, status, 153) && attract.Advance(status, now: 153.5) && attract.GameIndex == 2 &&
-                attract.BlackOpacity(153.5) == 255 && attract.BlackOpacity(154) == 0,
+            Check(WaitForFade(attract, status, 154) && attract.Advance(status, now: 154.5) && attract.GameIndex == 2 &&
+                attract.BlackOpacity(154.5) == 255 && attract.BlackOpacity(155) == 0,
                 "the next demo fades in after the banner hold and preload");
             var second = (AttractTestBoard)attract.Preview!;
             Check(second.Frames == AttractBoot.ReadyFrame(games[2].Id), "the second board is already in its demo");
@@ -862,10 +862,10 @@ internal static class ArcadeChecks
                 ready[to] = status[to];
                 using var route = new AttractMode(root.FullName, games);
                 route.Advance(ready, now: 1, start: true, menuPosition: from);
-                route.Advance(ready, now: 1.125);
+                route.Advance(ready, now: 1.25);
                 Check(route.ScrollingMenu is { } moving && moving.Selected == from && moving.Offset == offset,
                     "attract scrolls towards the adjacent banner across the menu wrap");
-                route.Advance(ready, now: 1.5);
+                route.Advance(ready, now: 2);
                 Check(route.ScrollingMenu is { Offset: 0 } centred && centred.Selected == to,
                     "attract reaches the far end of the list in one banner step");
             }

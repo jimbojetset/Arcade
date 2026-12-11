@@ -3,7 +3,7 @@ namespace Arcade;
 internal sealed class AttractMode(string roms, GameDefinition[] games) : IDisposable
 {
     private const double IdleSeconds = 60, PreviewSeconds = 30, FadeSeconds = 0.5;
-    private const double SecondsPerBanner = 0.5, BannerHoldSeconds = 0.5;
+    private const double SecondsPerBanner = 1, BannerHoldSeconds = 0.5;
     private readonly MenuCarousel carousel = new(games.Length, 0);
     private double idleUntil = IdleSeconds, demoUntil, fadeInAt;
     private double scrollAt, scrollFrom;
