@@ -4,14 +4,15 @@ internal sealed class AttractMode(string roms, GameDefinition[] games) : IDispos
 {
     private const double IdleSeconds = 60, PreviewSeconds = 30, FadeSeconds = 0.5;
     private const double SecondsPerBanner = 1, BannerHoldSeconds = 0.5;
+    private const int FirstOrderBlockSize = 5;
     private readonly MenuCarousel carousel = new(games.Length, 0);
     private double idleUntil = IdleSeconds, demoUntil, fadeInAt;
     private double scrollAt, scrollFrom;
     private double? fadeOutAt, bannerHeldUntil;
     private bool requested;
-    private int scrollTo, lastGame = -1;
+    private int scrollTo, lastGame = -1, nextGame;
+    private int[] gameOrder = [];
     private readonly HashSet<int> failed = [];
-    private readonly HashSet<int> shown = [];
     private Preload? pending;
 
     public int GameIndex => Preview is null ? -1 : lastGame;
@@ -38,7 +39,7 @@ internal sealed class AttractMode(string roms, GameDefinition[] games) : IDispos
         CancelPreload();
         ClosePreview();
         failed.Clear();
-        shown.Clear();
+        gameOrder = [];
         return true;
     }
 
@@ -49,6 +50,8 @@ internal sealed class AttractMode(string roms, GameDefinition[] games) : IDispos
             if (!start && now < idleUntil)
                 return false;
             requested = true;
+            gameOrder = CreateGameOrder(games.Length, Random.Shared);
+            nextGame = 0;
             ShowMenu(now, menuPosition, fadeIn: false);
         }
         if (Preview is not null && fadeOutAt is double demoFade)
@@ -73,22 +76,14 @@ internal sealed class AttractMode(string roms, GameDefinition[] games) : IDispos
 
         if (pending is null)
         {
-            int[] choices = Enumerable.Range(0, games.Length).Where(index => index != lastGame &&
-                status[index].Ready && !failed.Contains(index) && AttractBoot.ReadyFrame(games[index].Id) > 0).ToArray();
-            if (choices.Length == 0)
+            int chosen = NextGame(status);
+            if (chosen < 0)
             {
                 if (Preview is null && now >= fadeInAt + FadeSeconds)
                     Wake(now);
                 return false;
             }
 
-            int[] unseen = Array.FindAll(choices, index => !shown.Contains(index));
-            if (unseen.Length == 0)
-                shown.Clear();
-            else
-                choices = unseen;
-
-            int chosen = choices[Random.Shared.Next(choices.Length)];
             var stop = new CancellationTokenSource();
             pending = new(chosen, stop, Task.Run(() => WarmBoard(games[chosen], stop.Token)));
             if (Preview is null)
@@ -115,11 +110,49 @@ internal sealed class AttractMode(string roms, GameDefinition[] games) : IDispos
         fadeInAt = now;
         Preview = board;
         lastGame = pending.Index;
-        shown.Add(lastGame);
         demoUntil = now + FadeSeconds + PreviewSeconds;
         pending.Stop.Dispose();
         pending = null;
         return true;
+    }
+
+    private int NextGame(RomStatus[] status)
+    {
+        for (int remaining = gameOrder.Length; remaining > 0; remaining--)
+        {
+            int index = gameOrder[nextGame];
+            nextGame = (nextGame + 1) % gameOrder.Length;
+            if (index != lastGame && status[index].Ready && !failed.Contains(index) &&
+                AttractBoot.ReadyFrame(games[index].Id) > 0)
+                return index;
+        }
+        return -1;
+    }
+
+    internal static int[] CreateGameOrder(int gameCount, Random random)
+    {
+        int[] order = Enumerable.Range(0, gameCount).ToArray();
+        if (gameCount < 2)
+            return order;
+
+        if (random.Next(2) != 0)
+            Array.Reverse(order);
+
+        // Alternating groups of five and six makes the largest possible carousel jump ten
+        // positions, including the join from the end of the order back to the beginning.
+        for (int start = 0, block = 0; start < order.Length; block++)
+        {
+            int end = Math.Min(start + FirstOrderBlockSize + block % 2, order.Length);
+            for (int i = end - 1; i > start; i--)
+            {
+                int swap = random.Next(start, i + 1);
+                (order[i], order[swap]) = (order[swap], order[i]);
+            }
+            start = end;
+        }
+
+        int first = random.Next(order.Length);
+        return [.. order[first..], .. order[..first]];
     }
 
     private void ShowMenu(double now, double position, bool fadeIn)
