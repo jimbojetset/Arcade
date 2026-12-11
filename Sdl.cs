@@ -586,15 +586,20 @@ internal sealed unsafe partial class Sdl : IDisposable
     private void DrawScanlines(Rect screen, int rasterHeight, bool sideways)
     {
         int span = (int)(sideways ? screen.W : screen.H);
-        int count = Math.Min(rasterHeight, span / 2);
-        if (count == 0)
+        int targetCount = Math.Min(rasterHeight, span / 2);
+        if (targetCount == 0)
             return;
 
-        int thickness = Math.Max(1, span / count / 3);
+        // A single integer pitch looks more like a CRT raster than distributing spare pixels
+        // between lines, which produces a repeating pattern of narrow and wide gaps.
+        int pitch = Math.Max(2, (int)MathF.Round((float)span / targetCount, MidpointRounding.AwayFromZero));
+        int count = span / pitch;
+        int thickness = Math.Max(1, pitch / 3);
+        int margin = (span - count * pitch) / 2;
         Rect* lines = stackalloc Rect[count];
         for (int i = 0; i < count; i++)
         {
-            int offset = (i + 1) * span / count - thickness;
+            int offset = margin + i * pitch + (pitch - thickness) / 2;
             lines[i] = sideways
                 ? new Rect(screen.X + offset, screen.Y, thickness, screen.H)
                 : new Rect(screen.X, screen.Y + offset, screen.W, thickness);
