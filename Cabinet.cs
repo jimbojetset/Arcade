@@ -320,9 +320,12 @@ internal static class Cabinet
             uint buttons = keys | (uint)joystick;
             uint navigation = buttons | (uint)stick.Directions;
             double now = clock.Elapsed.TotalSeconds;
+            int attractGame = attract.GameIndex;
             bool wokeMenu = board is null && (sdl.InputActivity || navigation != 0) && attract.Wake(now);
             if (wokeMenu)
             {
+                if (attractGame >= 0)
+                    selected = attractGame;
                 wakeButtons = navigation;
                 sdl.ClearAudio();
                 sdl.SetGame(null);
