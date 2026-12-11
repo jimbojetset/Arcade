@@ -86,6 +86,7 @@ internal interface IVectorGameBoard : IGameBoard
     void SetViewportSize(int width, int height);
 }
 
+
 [Flags]
 internal enum ControlIcons
 {
