@@ -734,30 +734,62 @@ internal static class ArcadeChecks
             var timeout = TimeSpan.FromSeconds(5);
             Check(!attract.Advance(status, now: 59), "attract waits for an idle menu");
             Check(!attract.Wake(59) && !attract.Advance(status, now: 60), "input postpones attract mode");
-            Check(SpinWait.SpinUntil(() => attract.Advance(firstOnly, now: 119), timeout) && attract.GameIndex == 1,
-                "attract starts with a game whose ROMs are ready");
+            Check(!attract.Advance(firstOnly, now: 119) &&
+                attract.ScrollingMenu is { Selected: 0, Offset: 0 } && attract.Preview is null,
+                "attract starts on the current menu position");
+            Check(!attract.Advance(firstOnly, now: 119.125) &&
+                attract.ScrollingMenu is { Selected: 0, Offset: 0.25f },
+                "attract scrolls a quarter of the way to its target in an eighth of a second");
+            Check(!attract.Advance(firstOnly, now: 119.5) &&
+                attract.ScrollingMenu is { Selected: 1, Offset: 0 },
+                "attract centres the next game after half a second per banner");
+            Check(!attract.Advance(firstOnly, now: 119.99) && attract.BlackOpacity(119.99) == 0 &&
+                attract.ScrollingMenu is { Selected: 1, Offset: 0 },
+                "attract holds the target banner for half a second before fading");
+            Check(WaitForFade(attract, firstOnly, 120) && attract.ScrollingMenu is { Selected: 1, Offset: 0 } &&
+                attract.Advance(firstOnly, now: 120.5) && attract.GameIndex == 1 && attract.ScrollingMenu is null,
+                "attract fades directly from the target banner to its warmed demo");
             var first = (AttractTestBoard)attract.Preview!;
+            Check(attract.BlackOpacity(120.5) == 255 && attract.BlackOpacity(120.75) == 128 &&
+                attract.BlackOpacity(121) == 0, "the first demo fades in over half a second");
             Check(first.Dips == 7 && first.Frames == AttractBoot.ReadyFrame(games[1].Id),
                 "the first board uses factory DIP switches and finishes its offscreen warmup");
-            Check(!attract.Advance(status, now: 120) && secondStarted.Wait(timeout),
+            Check(!attract.Advance(status, now: 121) && secondStarted.Wait(timeout),
                 "the next game begins warming while the first demo runs");
-            Check(!attract.Advance(status, now: 150) && attract.Preview == first && !first.Disposed,
-                "an overdue demo stays on screen until the next game finishes warming");
+            Check(!attract.Advance(status, now: 150.99) && attract.Preview == first && attract.BlackOpacity(150.99) == 0,
+                "the demo runs for its full duration before fading");
+            Check(!attract.Advance(status, now: 151) && attract.BlackOpacity(151.25) == 128,
+                "the outgoing demo fades while the next game finishes warming");
+            Check(!attract.Advance(status, now: 151.5) && first.Disposed && attract.Preview is null &&
+                attract.ScrollingMenu is { Selected: 1, Offset: 0 } && attract.BlackOpacity(151.5) == 255,
+                "the menu fades in on the game that just played");
+            Check(!attract.Advance(status, now: 151.75) && attract.ScrollingMenu is { Selected: 1, Offset: 0 },
+                "the last game's banner stays centred during the menu fade-in");
+            Check(!attract.Advance(status, now: 152.25) && attract.ScrollingMenu is { Selected: 2, Offset: -0.5f } &&
+                attract.BlackOpacity(152.25) == 0, "the menu scrolls to the next game as soon as it has faded in");
+            Check(!attract.Advance(status, now: 152.5) && attract.ScrollingMenu is { Selected: 2, Offset: 0 },
+                "the menu stops with the next game's banner centred");
+            Check(!attract.Advance(status, now: 153) && attract.BlackOpacity(153) == 0,
+                "the centred banner stays visible if the next demo is still loading");
             finishSecondBoot.Set();
-            Check(SpinWait.SpinUntil(() => attract.Advance(status, now: 151), timeout) && first.Disposed && attract.GameIndex == 2,
-                "attract switches straight to a different ready demo");
+            Check(WaitForFade(attract, status, 153) && attract.Advance(status, now: 153.5) && attract.GameIndex == 2 &&
+                attract.BlackOpacity(153.5) == 255 && attract.BlackOpacity(154) == 0,
+                "the next demo fades in after the banner hold and preload");
             var second = (AttractTestBoard)attract.Preview!;
             Check(second.Frames == AttractBoot.ReadyFrame(games[2].Id), "the second board is already in its demo");
             Check(attract.Wake(158) && second.Disposed && attract.GameIndex == -1 && attract.Preview is null &&
                 !attract.Advance(status, now: 217), "waking releases the preview and restarts the idle timer");
 
             using var empty = new AttractMode(root.FullName, games);
-            Check(!empty.Advance(new RomStatus[games.Length], now: 60) && empty.GameIndex == -1,
-                "the menu stays visible when no ROM sets are ready");
+            Check(!empty.Advance(new RomStatus[games.Length], now: 60) && empty.GameIndex == -1 &&
+                empty.ScrollingMenu is null, "the ordinary menu stays visible when no ROM sets are ready");
 
             using var manual = new AttractMode(root.FullName, games);
-            Check(SpinWait.SpinUntil(() => manual.Advance(firstOnly, now: 1, start: true), timeout) && manual.GameIndex == 1,
-                "manual attract start bypasses the menu idle timeout and waits for a warmed board");
+            Check(!manual.Advance(firstOnly, now: 1, start: true, menuPosition: 1) &&
+                manual.ScrollingMenu is { Selected: 1, Offset: 0 },
+                "manual attract start bypasses the menu idle timeout");
+            Check(WaitForFade(manual, firstOnly, 1.5) && manual.Advance(firstOnly, now: 2) && manual.GameIndex == 1,
+                "manual attract holds the banner even if the next demo is already centred");
             IGameBoard? solePreview = manual.Preview;
             Check(!manual.Advance(firstOnly, now: 35, start: true) && manual.Preview == solePreview,
                 "attract keeps the sole ready game running without rebooting it");
@@ -769,7 +801,9 @@ internal static class ArcadeChecks
             Check(!interrupted.Advance(secondOnly, now: 1, start: true) && secondStarted.Wait(timeout),
                 "the first game stays offscreen while its board boots");
             var cancelled = bootingSecond!;
-            Check(interrupted.Wake(2) && interrupted.Preview is null, "input cancels an unfinished first preload");
+            Check(interrupted.ScrollingMenu is not null && interrupted.Wake(2) &&
+                interrupted.Preview is null && interrupted.ScrollingMenu is null,
+                "input dismisses the scrolling menu and cancels an unfinished first preload");
             finishSecondBoot.Set();
             Check(SpinWait.SpinUntil(() => cancelled.Disposed, timeout), "a cancelled preload releases its board");
         }
@@ -778,6 +812,13 @@ internal static class ArcadeChecks
             finishSecondBoot.Set();
             root.Delete(recursive: true);
         }
+
+        static bool WaitForFade(AttractMode mode, RomStatus[] status, double now) =>
+            SpinWait.SpinUntil(() =>
+            {
+                mode.Advance(status, now);
+                return mode.BlackOpacity(now + 0.25) == 128;
+            }, TimeSpan.FromSeconds(5));
     }
 
     private static void AttractModeShowsAllGames()
@@ -791,6 +832,9 @@ internal static class ArcadeChecks
             foreach (var game in games)
                 Directory.CreateDirectory(Path.Combine(root.FullName, game.Id));
             RomStatus[] status = games.Select(game => RomFiles.Check(root.FullName, game)).ToArray();
+            CheckWrap(from: 0, to: games.Length - 1, offset: -0.25f);
+            CheckWrap(from: games.Length - 1, to: 0, offset: 0.25f);
+
             using var attract = new AttractMode(root.FullName, games);
             double now = 60;
             int previous = -1;
@@ -799,13 +843,31 @@ internal static class ArcadeChecks
                 var shown = new HashSet<int>();
                 for (int slot = 0; slot < games.Length; slot++)
                 {
-                    Check(SpinWait.SpinUntil(() => attract.Advance(status, now), TimeSpan.FromSeconds(5)),
-                        "attract has a warmed game at each handoff");
+                    Check(SpinWait.SpinUntil(() =>
+                    {
+                        bool started = attract.Advance(status, now);
+                        now += 0.25;
+                        return started;
+                    }, TimeSpan.FromSeconds(5)), "attract has a warmed game at each handoff");
                     Check(shown.Add(attract.GameIndex), "each ready game appears once per attract pass");
                     Check(attract.GameIndex != previous, "attract avoids repeats across pass boundaries");
                     previous = attract.GameIndex;
                     now += 30;
                 }
+            }
+
+            void CheckWrap(int from, int to, float offset)
+            {
+                RomStatus[] ready = new RomStatus[games.Length];
+                ready[to] = status[to];
+                using var route = new AttractMode(root.FullName, games);
+                route.Advance(ready, now: 1, start: true, menuPosition: from);
+                route.Advance(ready, now: 1.125);
+                Check(route.ScrollingMenu is { } moving && moving.Selected == from && moving.Offset == offset,
+                    "attract scrolls towards the adjacent banner across the menu wrap");
+                route.Advance(ready, now: 1.5);
+                Check(route.ScrollingMenu is { Offset: 0 } centred && centred.Selected == to,
+                    "attract reaches the far end of the list in one banner step");
             }
         }
         finally
@@ -2183,7 +2245,8 @@ internal static class ArcadeChecks
         var board = game.Boot(Regions(game));
         board.RunFrame(Controls.None);
         sdl.SetGame(game);
-        sdl.DrawGame(game, board.Pixels);
+        sdl.DrawGame(game, board);
+        sdl.DrawGame(game, board, fade: 128);
         sdl.PlayAudio(board.Audio);
         sdl.ClearAudio();
         game = Game("invaders");
@@ -2198,6 +2261,11 @@ internal static class ArcadeChecks
         board.RunFrame(Controls.None);
         sdl.DrawGame(game, board);
         sdl.SetGame(null);
+        sdl.LoadBanners(Cabinet.Games);
+        var menu = new MenuCarousel(Cabinet.Games.Length, 0);
+        menu.ScrollTo(0.25);
+        RomStatus[] status = Enumerable.Repeat(new RomStatus(true, "Ready", ""), Cabinet.Games.Length).ToArray();
+        sdl.DrawMenu(Cabinet.Games, status, menu, message: null, fade: 128);
         Console.WriteLine("SDL 3 menu, raster/vector texture upload and audio smoke check passed.");
 
         static (int Width, int Height) PngSize(string path)

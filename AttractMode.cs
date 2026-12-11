@@ -2,15 +2,29 @@ namespace Arcade;
 
 internal sealed class AttractMode(string roms, GameDefinition[] games) : IDisposable
 {
-    private const double IdleSeconds = 60, PreviewSeconds = 30;
-    private double idleUntil = IdleSeconds, nextChange;
+    private const double IdleSeconds = 60, PreviewSeconds = 30, FadeSeconds = 0.5;
+    private const double SecondsPerBanner = 0.5, BannerHoldSeconds = 0.5;
+    private readonly MenuCarousel carousel = new(games.Length, 0);
+    private double idleUntil = IdleSeconds, demoUntil, fadeInAt;
+    private double scrollAt, scrollFrom;
+    private double? fadeOutAt, bannerHeldUntil;
     private bool requested;
+    private int scrollTo, lastGame = -1;
     private readonly HashSet<int> failed = [];
     private readonly HashSet<int> shown = [];
     private Preload? pending;
 
-    public int GameIndex { get; private set; } = -1;
+    public int GameIndex => Preview is null ? -1 : lastGame;
     public IGameBoard? Preview { get; private set; }
+    public MenuCarousel? ScrollingMenu => requested && Preview is null ? carousel : null;
+
+    public byte BlackOpacity(double now)
+    {
+        double opacity = fadeOutAt is double start
+            ? (now - start) / FadeSeconds
+            : 1 - (now - fadeInAt) / FadeSeconds;
+        return (byte)Math.Round(255 * Math.Clamp(opacity, 0, 1));
+    }
 
     public bool Wake(double now)
     {
@@ -19,6 +33,8 @@ internal sealed class AttractMode(string roms, GameDefinition[] games) : IDispos
             return false;
 
         requested = false;
+        fadeOutAt = null;
+        lastGame = -1;
         CancelPreload();
         ClosePreview();
         failed.Clear();
@@ -26,22 +42,42 @@ internal sealed class AttractMode(string roms, GameDefinition[] games) : IDispos
         return true;
     }
 
-    public bool Advance(RomStatus[] status, double now, bool start = false)
+    public bool Advance(RomStatus[] status, double now, bool start = false, double menuPosition = 0)
     {
         if (!requested)
         {
             if (!start && now < idleUntil)
                 return false;
             requested = true;
+            ShowMenu(now, menuPosition, fadeIn: false);
+        }
+        if (Preview is not null && fadeOutAt is double demoFade)
+        {
+            if (now >= demoFade + FadeSeconds)
+            {
+                ClosePreview();
+                ShowMenu(now, lastGame, fadeIn: true);
+            }
+            return false;
+        }
+
+        if (pending is { Board.IsCompleted: true } loading &&
+            (!loading.Board.IsCompletedSuccessfully || loading.Board.Result is null))
+        {
+            var error = loading.Board.Exception?.GetBaseException();
+            Console.Error.WriteLine($"Could not prepare demo for {games[loading.Index].Title}. {error?.Message}");
+            failed.Add(loading.Index);
+            loading.Stop.Dispose();
+            pending = null;
         }
 
         if (pending is null)
         {
-            int[] choices = Enumerable.Range(0, games.Length).Where(index => index != GameIndex &&
+            int[] choices = Enumerable.Range(0, games.Length).Where(index => index != lastGame &&
                 status[index].Ready && !failed.Contains(index) && AttractBoot.ReadyFrame(games[index].Id) > 0).ToArray();
             if (choices.Length == 0)
             {
-                if (Preview is null)
+                if (Preview is null && now >= fadeInAt + FadeSeconds)
                     Wake(now);
                 return false;
             }
@@ -55,31 +91,72 @@ internal sealed class AttractMode(string roms, GameDefinition[] games) : IDispos
             int chosen = choices[Random.Shared.Next(choices.Length)];
             var stop = new CancellationTokenSource();
             pending = new(chosen, stop, Task.Run(() => WarmBoard(games[chosen], stop.Token)));
+            if (Preview is null)
+                AimCarousel(chosen, now);
         }
 
-        if (pending is not { Board.IsCompleted: true } ready)
-            return false;
-
-        if (!ready.Board.IsCompletedSuccessfully || ready.Board.Result is null)
+        if (Preview is not null)
         {
-            var error = ready.Board.Exception?.GetBaseException();
-            Console.Error.WriteLine($"Could not prepare demo for {games[ready.Index].Title}. {error?.Message}");
-            failed.Add(ready.Index);
-            ready.Stop.Dispose();
-            pending = null;
+            if (now >= demoUntil)
+                fadeOutAt = now;
             return false;
         }
-        if (Preview is not null && now < nextChange)
+
+        ScrollMenu(now);
+        if (bannerHeldUntil is not double hold || now < hold ||
+            !pending.Board.IsCompletedSuccessfully || pending.Board.Result is not { } board)
             return false;
 
-        ClosePreview();
-        Preview = ready.Board.Result;
-        GameIndex = ready.Index;
-        shown.Add(GameIndex);
-        nextChange = now + PreviewSeconds;
-        ready.Stop.Dispose();
+        fadeOutAt ??= now;
+        if (now < fadeOutAt.Value + FadeSeconds)
+            return false;
+
+        fadeOutAt = null;
+        fadeInAt = now;
+        Preview = board;
+        lastGame = pending.Index;
+        shown.Add(lastGame);
+        demoUntil = now + FadeSeconds + PreviewSeconds;
+        pending.Stop.Dispose();
         pending = null;
         return true;
+    }
+
+    private void ShowMenu(double now, double position, bool fadeIn)
+    {
+        fadeOutAt = null;
+        fadeInAt = fadeIn ? now : now - FadeSeconds;
+        carousel.ScrollTo(position);
+        if (pending is { } loading)
+            AimCarousel(loading.Index, now);
+    }
+
+    private void AimCarousel(int index, double now)
+    {
+        scrollFrom = carousel.Selected + carousel.Offset;
+        scrollTo = index;
+        double half = games.Length / 2.0;
+        if (scrollTo - scrollFrom > half) scrollTo -= games.Length;
+        else if (scrollTo - scrollFrom < -half) scrollTo += games.Length;
+
+        scrollAt = Math.Max(now, fadeInAt + FadeSeconds);
+        bannerHeldUntil = null;
+    }
+
+    private void ScrollMenu(double now)
+    {
+        if (now < scrollAt)
+            return;
+
+        double steps = (now - scrollAt) / SecondsPerBanner;
+        double distance = scrollTo - scrollFrom;
+        if (steps < Math.Abs(distance))
+            carousel.ScrollTo(scrollFrom + Math.CopySign(steps, distance));
+        else
+        {
+            carousel.ScrollTo(scrollTo);
+            bannerHeldUntil ??= now + BannerHoldSeconds;
+        }
     }
 
     private IGameBoard? WarmBoard(GameDefinition game, CancellationToken stop)
@@ -116,7 +193,6 @@ internal sealed class AttractMode(string roms, GameDefinition[] games) : IDispos
     {
         (Preview as IDisposable)?.Dispose();
         Preview = null;
-        GameIndex = -1;
     }
 
     private void CancelPreload()

@@ -450,12 +450,12 @@ internal sealed unsafe partial class Sdl : IDisposable
     }
 
     public void DrawGame(GameDefinition game, IGameBoard board, bool paused = false, bool screenshot = false,
-        bool showScanlines = true)
+        bool showScanlines = true, byte fade = 0)
     {
         int width = game.Width, height = game.Height;
         if (board is IVectorGameBoard vectors)
             (width, height) = (vectors.ViewportWidth, vectors.ViewportHeight);
-        DrawGame(game, board.Pixels, width, height, paused, screenshot, showScanlines);
+        DrawGame(game, board.Pixels, width, height, paused, screenshot, showScanlines, fade);
     }
 
     public void DrawGame(GameDefinition game, uint[] pixels, bool paused = false, bool screenshot = false,
@@ -463,7 +463,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         => DrawGame(game, pixels, game.Width, game.Height, paused, screenshot, showScanlines);
 
     private void DrawGame(GameDefinition game, uint[] pixels, int pixelWidth, int pixelHeight,
-        bool paused, bool screenshot, bool showScanlines)
+        bool paused, bool screenshot, bool showScanlines, byte fade = 0)
     {
         SetTextureSize(pixelWidth, pixelHeight);
         fixed (uint* data = pixels)
@@ -501,7 +501,25 @@ internal sealed unsafe partial class Sdl : IDisposable
         }
         if (audioMuted)
             DrawMuteIcon();
+        if (fade != 0)
+            DrawFade(fade);
         SDL_RenderPresent(renderer);
+    }
+
+    private void DrawFade(byte opacity)
+    {
+        if (!SDL_GetRenderDrawBlendMode(renderer, out uint previousBlend) ||
+            !SDL_SetRenderDrawBlendMode(renderer, AlphaBlend))
+            throw Error("SDL fade blending");
+        try
+        {
+            if (!SDL_SetRenderDrawColor(renderer, 0, 0, 0, opacity) || !SDL_RenderFillRect(renderer, null))
+                throw Error("SDL fade");
+        }
+        finally
+        {
+            SDL_SetRenderDrawBlendMode(renderer, previousBlend);
+        }
     }
 
     private void SetTextureSize(int width, int height)
@@ -635,7 +653,7 @@ internal sealed unsafe partial class Sdl : IDisposable
     }
 
     public void DrawMenu(GameDefinition[] games, RomStatus[] status, MenuCarousel menu, string? message,
-        bool showControls = false)
+        bool showControls = false, byte fade = 0)
     {
         if (!SDL_GetRenderOutputSize(renderer, out int width, out int height))
             throw Error("SDL menu size");
@@ -721,6 +739,8 @@ internal sealed unsafe partial class Sdl : IDisposable
 
         if (audioMuted)
             DrawMuteIcon();
+        if (fade != 0)
+            DrawFade(fade);
         SDL_RenderPresent(renderer);
     }
 

@@ -20,6 +20,8 @@ internal sealed class MenuCarousel(int gameCount, int selected)
         heldDirection = 0;
     }
 
+    public void ScrollTo(double index) => position = index % gameCount;
+
     public void Update(Controls controls, double now)
     {
         position = target + (position - target) * Math.Exp(-18 * (now - lastUpdate));

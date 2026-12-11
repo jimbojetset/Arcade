@@ -424,7 +424,9 @@ internal static class Cabinet
             if (board is null)
             {
                 status ??= Games.Select(game => RomFiles.Check(roms, game)).ToArray();
-                if (attract.Advance(status, now, start: sdl.StartAttractAction && !wokeMenu))
+                bool wasDemo = attract.Preview is not null;
+                if (attract.Advance(status, now, start: sdl.StartAttractAction && !wokeMenu,
+                    menuPosition: menu.Selected + menu.Offset))
                 {
                     sdl.ClearAudio();
                     sdl.SetGame(Games[attract.GameIndex]);
@@ -435,9 +437,20 @@ internal static class Cabinet
                     GameDefinition game = Games[attract.GameIndex];
                     sdl.SetVectorViewport(game, preview);
                     preview.RunFrame(Controls.None);
-                    sdl.DrawGame(game, preview, showScanlines: showScanlines);
+                    sdl.DrawGame(game, preview, showScanlines: showScanlines, fade: attract.BlackOpacity(now));
                     sdl.PlayAudio(preview.Audio);
                     frameRate = game.FrameRate;
+                }
+                else if (attract.ScrollingMenu is { } scrollingMenu)
+                {
+                    if (wasDemo)
+                    {
+                        sdl.ClearAudio();
+                        sdl.SetGame(null);
+                        nextFrame = clock.Elapsed.TotalSeconds;
+                    }
+                    sdl.DrawMenu(Games, status, scrollingMenu, message: null, showControls: showControls,
+                        fade: attract.BlackOpacity(now));
                 }
                 else
                     sdl.DrawMenu(Games, status, menu, message, showControls);
