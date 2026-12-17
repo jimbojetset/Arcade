@@ -85,7 +85,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         if (SDL_InitSubSystem(0x10))
         {
             var spec = new AudioSpec { Format = BitConverter.IsLittleEndian ? 0x8010u : 0x9010u,
-                Channels = 1, Frequency = 48000 };
+                Channels = 1, Frequency = IGameAudio.SampleRate };
             audio = SDL_OpenAudioDeviceStream(0xffffffffu, &spec, 0, 0);
             if (audio != 0 && !SDL_ResumeAudioStreamDevice(audio))
             {
@@ -435,7 +435,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         }
     }
 
-    public void SetVectorViewport(GameDefinition game, IGameBoard board)
+    public void SetVectorViewport(GameDefinition game, IGameVideo board)
     {
         if (board is not IVectorGameBoard vectors)
             return;
@@ -449,7 +449,7 @@ internal sealed unsafe partial class Sdl : IDisposable
         vectors.SetViewportSize(viewportWidth, viewportHeight);
     }
 
-    public void DrawGame(GameDefinition game, IGameBoard board, bool paused = false, bool screenshot = false,
+    public void DrawGame(GameDefinition game, IGameVideo board, bool paused = false, bool screenshot = false,
         bool showScanlines = true, byte fade = 0)
     {
         int width = game.Width, height = game.Height;
@@ -898,6 +898,8 @@ internal sealed unsafe partial class Sdl : IDisposable
         audioMuted = !audioMuted;
         if (audioMuted) ClearAudio();
     }
+
+    public void PlayAudio(IGameAudio board) => PlayAudio(board.Audio);
 
     public void PlayAudio(ReadOnlySpan<short> samples)
     {

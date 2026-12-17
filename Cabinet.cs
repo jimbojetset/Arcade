@@ -3,116 +3,6 @@ using Arcade.SpaceInvaders;
 
 namespace Arcade;
 
-[Flags]
-internal enum Controls : uint
-{
-    None = 0,
-    Up = 1,
-    Down = 2,
-    Left = 4,
-    Right = 8,
-    Fire = 16,
-    Fire2 = 32,
-    Start1 = 64,
-    Start2 = 128,
-    Coin = 256,
-    InvadersEgg1 = 1 << 12,
-    InvadersEgg2 = 1 << 13,
-    InvadersTilt = 1 << 14,
-    Fire3 = 1 << 18,
-    Player2Up = 1 << 19,
-    Player2Down = 1 << 20,
-    Player2Left = 1 << 21,
-    Player2Right = 1 << 22,
-    Player2Fire = 1 << 23,
-    Player2Fire2 = 1 << 24,
-    Player3Up = 1 << 25,
-    Player3Down = 1 << 26,
-    Player3Left = 1 << 27,
-    Player3Right = 1 << 28,
-    Player3Fire = 1 << 29,
-    Player3Fire2 = 1 << 30,
-    Player2Fire3 = 1u << 31
-}
-
-internal readonly record struct StickInput(short X, short Y)
-{
-    internal const int DirectionDeadZone = 10000;
-    private const int AnalogDeadZone = 4096;
-
-    public Controls Directions
-    {
-        get
-        {
-            Controls directions = Controls.None;
-            if (X < -DirectionDeadZone) directions |= Controls.Left;
-            if (X > DirectionDeadZone) directions |= Controls.Right;
-            if (Y < -DirectionDeadZone) directions |= Controls.Up;
-            if (Y > DirectionDeadZone) directions |= Controls.Down;
-            return directions;
-        }
-    }
-
-    public float Horizontal
-    {
-        get
-        {
-            if (X < -AnalogDeadZone)
-                return (X + AnalogDeadZone) / (float)(-short.MinValue - AnalogDeadZone);
-            if (X > AnalogDeadZone)
-                return (X - AnalogDeadZone) / (float)(short.MaxValue - AnalogDeadZone);
-            return 0;
-        }
-    }
-}
-
-internal readonly record struct MouseInput(float X, float Y, float DeltaX, float DeltaY, bool Moved, bool Left, bool Right, bool Middle = false);
-
-internal interface IGameBoard
-{
-    uint[] Pixels { get; }
-    ReadOnlySpan<short> Audio { get; }
-    IHighScoreBoard? HighScores => this as IHighScoreBoard;
-    void SetDips(uint settings);
-    void RunFrame(Controls controls);
-    void RunFrame(Controls controls, StickInput stick) => RunFrame(controls | stick.Directions);
-    void RunFrame(Controls controls, StickInput stick, MouseInput mouse) => RunFrame(controls, stick);
-}
-
-internal interface IVectorGameBoard : IGameBoard
-{
-    int ViewportWidth { get; }
-    int ViewportHeight { get; }
-    void SetViewportSize(int width, int height);
-}
-
-
-[Flags]
-internal enum ControlIcons
-{
-    Button = 1,
-    Joystick = 2,
-    DualStick = 4,
-    Mouse = 8
-}
-
-internal sealed record GameDefinition(
-    string Id, string Title, int ReleaseYear, string Revision, int Width, int Height, int Rotation,
-    double FrameRate, RomChip[] Chips, Func<IReadOnlyDictionary<string, byte[]>, IGameBoard> Boot,
-    string? Backdrop = null)
-{
-    public float? DisplayAspect { get; init; }
-    public bool VectorDisplay { get; init; }
-    public bool UsesMouse { get; init; }
-    public bool RelativeMouse { get; init; }
-    public bool UsesTwinSticks { get; init; }
-    public ControlIcons RecommendedControls { get; init; } = ControlIcons.Joystick | ControlIcons.Button;
-    public float DisplayScale { get; init; } = 1;
-    public GameDefinition? AlternateRomSet { get; init; }
-    public uint DefaultDips { get; init; }
-    public DipSwitch[] DipSwitches { get; init; } = [];
-}
-
 internal static class Cabinet
 {
     private const Controls GameControls = Controls.Up | Controls.Down | Controls.Left | Controls.Right |
@@ -442,7 +332,7 @@ internal static class Cabinet
                     sdl.SetVectorViewport(game, preview);
                     preview.RunFrame(Controls.None);
                     sdl.DrawGame(game, preview, showScanlines: showScanlines, fade: attract.BlackOpacity(now));
-                    sdl.PlayAudio(preview.Audio);
+                    sdl.PlayAudio(preview);
                     frameRate = game.FrameRate;
                 }
                 else if (attract.ScrollingMenu is { } scrollingMenu)
@@ -500,7 +390,7 @@ internal static class Cabinet
                     showScanlines: showScanlines);
                 sdl.DrawDipSwitches();
                 if (!gamePaused)
-                    sdl.PlayAudio(board.Audio);
+                    sdl.PlayAudio(board);
             }
 
             double interval = 1 / frameRate;

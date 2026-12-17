@@ -4,7 +4,7 @@ internal sealed partial class AsteroidsBoard
 {
     private sealed class AsteroidsSound
     {
-        private const int SampleRate = 48_000;
+        private const int SampleRate = IGameAudio.SampleRate;
         private int latches, noiseBits, noiseDivider, explosionDivider, explosionVolume, thumpPitch;
         private int explosionPeriod = 12;
         private bool thumpEnabled;

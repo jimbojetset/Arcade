@@ -14,7 +14,7 @@ internal sealed partial class AsteroidsBoard : IVectorGameBoard
     private readonly HighScoreRam scores;
     private readonly AtariDvg vectors;
     private readonly AsteroidsSound sound = new();
-    private readonly short[] samples = new short[48_000 * FrameClocks / CpuClock];
+    private readonly short[] samples = new short[IGameAudio.SampleRate * FrameClocks / CpuClock];
     private uint dips = Game.DefaultDips;
     private Controls controls;
     private long clock, frameClock, watchdogDeadline = WatchdogClocks, nextNmi = NmiPeriod;
@@ -23,7 +23,7 @@ internal sealed partial class AsteroidsBoard : IVectorGameBoard
     private AsteroidsBoard(IReadOnlyDictionary<string, byte[]> roms)
     {
         bus.Load(0, roms["maincpu"]);
-        vectors = new AtariDvg(ReadMemory, roms["dvg:prom"], Width, Height,
+        vectors = new AtariDvg(ReadMemory, roms["dvg:prom"].ToArray(), Width, Height,
             visibleYMax: 906, visibleYSpan: 789, intensityStep: 16);
         scores = new HighScoreRam(bus.Memory.AsMemory(ScoreTable, 20), bus.Memory.AsMemory(InitialsTable, 30));
         bus.OnRead = (address, _) => ReadMemory((ushort)address);

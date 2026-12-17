@@ -2,6 +2,8 @@
 
 Arcade is a desktop emulator for 40 games, built with .NET 10 and SDL 3 using shared Z80, 8085, 6502, 6809, 6808, 68000, 68010 and Ricoh RP2A03 CPU cores.
 
+For the standalone Asteroids library and its regression checks, see [Arcade.Core](Core/README.md).
+
 ## Getting started
 
 1. Install the .NET 10 SDK, SDL 3.4 or later, and a C++20 compiler for the 68000 core. On macOS with Homebrew, run `brew install sdl3`. [SDL 3 Homebrew formula](https://formulae.brew.sh/formula/sdl3)

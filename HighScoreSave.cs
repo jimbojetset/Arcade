@@ -5,13 +5,6 @@ using System.Text.Json;
 
 namespace Arcade;
 
-internal interface IHighScoreBoard
-{
-    int HighScoreLayoutVersion { get; }
-    bool TryRestoreHighScores(ReadOnlySpan<byte> scores);
-    ReadOnlySpan<byte> ReadHighScores();
-}
-
 internal sealed class HighScoreSave
 {
     private const int FormatVersion = 1;

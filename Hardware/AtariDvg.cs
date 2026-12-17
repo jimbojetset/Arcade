@@ -44,7 +44,7 @@ internal sealed class AtariDvg(Func<ushort, byte> read, byte[] prom, int initial
         Done = true;
         Flipped = false;
         pc = stackPointer = state = operation = horizontal = vertical = intensity = scale = x = y = 0;
-        Array.Clear(stack);
+        Array.Clear(stack, 0, stack.Length);
         tracing.Clear();
         visible.Clear();
         redraw = true;
@@ -126,6 +126,22 @@ internal sealed class AtariDvg(Func<ushort, byte> read, byte[] prom, int initial
         intensity = data >> 4;
     }
 
+    internal static int SweepPulse(uint tick)
+    {
+#if NETSTANDARD2_1
+        // The first set bit of the sweep counter selects the rate multiplier input.
+        int pulse = 0x800;
+        while ((tick & 1) == 0 && pulse != 0)
+        {
+            tick >>= 1;
+            pulse >>= 1;
+        }
+        return pulse;
+#else
+        return 0x800 >> BitOperations.TrailingZeroCount(tick);
+#endif
+    }
+
     private int Sweep()
     {
         int shift = scale + operation;
@@ -144,7 +160,7 @@ internal sealed class AtariDvg(Func<ushort, byte> read, byte[] prom, int initial
         bool drawing = ((x | y) & 0x400) == 0;
         for (uint tick = 1; tick <= duration; tick++)
         {
-            int pulse = 0x800 >> BitOperations.TrailingZeroCount(tick);
+            int pulse = SweepPulse(tick);
             int nextX = (x + ((xRate & pulse) != 0 ? dx : 0)) & 0xfff;
             int nextY = (y + ((yRate & pulse) != 0 ? dy : 0)) & 0xfff;
             bool valid = ((nextX | nextY) & 0x400) == 0;
@@ -179,7 +195,7 @@ internal sealed class AtariDvg(Func<ushort, byte> read, byte[] prom, int initial
     public void Present()
     {
         if (!redraw) return;
-        Array.Clear(luminance);
+        Array.Clear(luminance, 0, luminance.Length);
         foreach (Beam line in visible)
             Render(line);
         for (int i = 0; i < Pixels.Length; i++)

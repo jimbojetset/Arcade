@@ -14,6 +14,11 @@ namespace Arcade.CPU.Mos6502
     public class CPU_6502
     {
 
+#if NETSTANDARD2_1
+        private const MethodImplOptions OpcodeOptimization = 0;
+#else
+        private const MethodImplOptions OpcodeOptimization = MethodImplOptions.AggressiveOptimization;
+
         [DllImport("winmm.dll", EntryPoint = "timeBeginPeriod")]
         [SupportedOSPlatform("windows")]
         private static extern uint TimeBeginPeriod(uint uMilliseconds);
@@ -23,6 +28,7 @@ namespace Arcade.CPU.Mos6502
         private static extern uint TimeEndPeriod(uint uMilliseconds);
 
         private const uint TimerResolutionMs = 1;
+#endif
 
         public Registers registers = new Registers();
 
@@ -437,10 +443,14 @@ namespace Arcade.CPU.Mos6502
 
         private static bool TryBeginHighResolutionTimer()
         {
+#if NETSTANDARD2_1
+            return false;
+#else
             if (!OperatingSystem.IsWindows()) return false;
             try { return TimeBeginPeriod(TimerResolutionMs) == 0 /* TIMERR_NOERROR */; }
             catch (DllNotFoundException) { return false; }
             catch (EntryPointNotFoundException) { return false; }
+#endif
         }
 
         private bool CheckExecutionBreakpoint()
@@ -460,10 +470,12 @@ namespace Arcade.CPU.Mos6502
 
         private static void TryEndHighResolutionTimer()
         {
+#if !NETSTANDARD2_1
             if (!OperatingSystem.IsWindows()) return;
             try { TimeEndPeriod(TimerResolutionMs); }
             catch (DllNotFoundException) { }
             catch (EntryPointNotFoundException) { }
+#endif
         }
 
         private static void WaitUntil(long deadlineTicks)
@@ -480,7 +492,7 @@ namespace Arcade.CPU.Mos6502
                 Thread.SpinWait(64);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         public void Execute(byte opcode)
         {
             switch (opcode)
@@ -1693,21 +1705,21 @@ namespace Arcade.CPU.Mos6502
 
         #region Addressing Modes
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         private byte Immediate()
         {
             byte addr = GetNextByteInstruction();
             return addr;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         private ulong Absolute()
         {
             ulong addr = GetNextWordInstruction();
             return addr & 0xFFFF;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         private ulong AbsoluteIndirect()
         {
             ulong addr = Absolute();
@@ -1728,7 +1740,7 @@ namespace Arcade.CPU.Mos6502
             return value & 0xFFFF;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         private ulong X_Indexed_Absolute(bool checkBoundary = true)
         {
             ulong baseAddr = Absolute();
@@ -1741,7 +1753,7 @@ namespace Arcade.CPU.Mos6502
             return addr & 0xFFFF;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         private ulong Y_Indexed_Absolute(bool checkBoundary = true)
         {
             ulong baseAddr = Absolute();
@@ -1754,7 +1766,7 @@ namespace Arcade.CPU.Mos6502
             return addr & 0xFFFF;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         private void WriteIndexedAbsolute(byte index, byte value)
         {
             ulong baseAddr = Absolute();
@@ -1764,28 +1776,28 @@ namespace Arcade.CPU.Mos6502
             WriteByteToMemory(addr, value);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         private byte Zero_Page()
         {
             byte addr = GetNextByteInstruction();
             return addr;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         private byte X_Indexed_Zero_Page()
         {
             byte addr = (byte)((Zero_Page() + registers.X) & 0xFF);
             return addr;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         private byte Y_Indexed_Zero_Page()
         {
             byte addr = (byte)((Zero_Page() + registers.Y) & 0xFF);
             return addr;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         private ulong X_Indexed_Zero_Page_Indirect()
         {
             byte value = (byte)(GetNextByteInstruction() + registers.X);
@@ -1795,7 +1807,7 @@ namespace Arcade.CPU.Mos6502
             return addr & 0xFFFF;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         private ulong Zero_Page_Indirect_Y_Indexed(bool checkBoundary = true)
         {
             byte value = GetNextByteInstruction();
@@ -1811,7 +1823,7 @@ namespace Arcade.CPU.Mos6502
             return addr & 0xFFFF;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        [MethodImpl(OpcodeOptimization)]
         private void WriteIndirectY(byte value)
         {
             byte zeroPage = GetNextByteInstruction();

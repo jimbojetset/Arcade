@@ -10,7 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="Tests/**/*.cs" />
+    <Compile Remove="Tests/**/*.cs;Core/**/*.cs" />
+    <Compile Include="Core/Controls.cs;Core/GameBoard.cs;Core/GameDefinition.cs" />
     <InternalsVisibleTo Include="Arcade.Tests" />
     <None Update="CPU/6502/LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Assets/Banners/*.png" TargetPath="Assets/Banners/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
