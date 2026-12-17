@@ -21,6 +21,25 @@ dotnet run --project Core/Checks/Arcade.Core.Checks.csproj -c Release -- ROMs/as
 
 The check verifies chip sizes and SHA-1 values, then runs two independent sessions concurrently. It compares ten framebuffer snapshots and all 780,000 audio samples per session against SHA-256 hashes captured from the original desktop board at `d496c47` on Apple silicon. One session stays idle. The other receives coin, start, turn, fire and thrust inputs. These exact byte comparisons are a same-runtime regression check. Other runtimes may round floating-point calculations differently.
 
+## Unity workspace
+
+Keep `Arcade` and `Arcade.Unity` side by side. Open [Arcade.code-workspace](../Arcade.code-workspace) in VS Code to work on both. Open the sibling `Arcade.Unity` folder in Unity Hub with the editor specified by its `ProjectSettings/ProjectVersion.txt` (initially Unity 6.7 LTS, 6000.7.1f1, Apple silicon). The project starts with the Universal 3D template's sample scene.
+
+In VS Code, choose **Terminal → Run Task**.
+
+- **Unity: Build and copy Arcade.Core** builds once and copies the Release library to `Arcade.Unity/Assets/Plugins/Arcade.Core.dll`.
+- **Unity: Watch Arcade.Core** performs the initial build and repeats it when shared sources change. Stop it with **Tasks: Terminate Task**.
+
+The equivalent commands from the Arcade repository root are
+
+```sh
+dotnet build Core/Arcade.Core.csproj -c Release -p:SyncUnity=true
+cd Core
+dotnet watch build --no-hot-reload -- -p:Configuration=Release -p:SyncUnity=true
+```
+
+Ordinary builds and tests leave Unity alone. Sync copies only the DLL. Keep its Unity-generated `.meta` file with the project. Back up the sibling project's `Assets`, `Packages` and `ProjectSettings` separately from Arcade. Unity regenerates `Library` locally.
+
 ## Running a session
 
 The host supplies verified ROM regions. Pass an `IReadOnlyDictionary<string, byte[]>` with the 6502 address space under `maincpu` and the 256-byte state PROM under `dvg:prom`. Place the four 2 KiB chips at their addresses in [Roms.cs](../Games/Asteroids/Roms.cs), including the vector ROM at $5000. The constructor checks region sizes and takes its own copies. File discovery, archive extraction and chip verification belong to the host.

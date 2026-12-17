@@ -13,4 +13,13 @@
     <Compile Include="../CPU/6502/*.cs;../Hardware/AtariDvg.cs;../Games/Asteroids/*.cs" />
     <InternalsVisibleTo Include="Arcade.Core.Checks" />
   </ItemGroup>
+
+  <Target Name="SyncUnityPlugin" AfterTargets="Build" Condition="'$(SyncUnity)' == 'true'">
+    <PropertyGroup>
+      <UnityProject>$(MSBuildProjectDirectory)/../../Arcade.Unity</UnityProject>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(UnityProject)/ProjectSettings/ProjectVersion.txt')"
+           Text="Expected Arcade.Unity next to the Arcade repository." />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(UnityProject)/Assets/Plugins" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

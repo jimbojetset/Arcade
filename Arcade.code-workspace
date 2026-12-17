@@ -1,0 +1,36 @@
+{
+    "folders": [
+        { "name": "Arcade", "path": "." },
+        { "name": "Arcade.Unity", "path": "../Arcade.Unity" }
+    ],
+    "settings": {
+        "files.watcherExclude": {
+            "**/Library/**": true,
+            "**/Temp/**": true,
+            "**/Logs/**": true
+        }
+    },
+    "tasks": {
+        "version": "2.0.0",
+        "tasks": [
+            {
+                "label": "Unity: Build and copy Arcade.Core",
+                "type": "process",
+                "command": "dotnet",
+                "args": ["build", "-c", "Release", "-p:SyncUnity=true"],
+                "options": { "cwd": "${workspaceFolder:Arcade}/Core" },
+                "group": "build",
+                "problemMatcher": "$msCompile"
+            },
+            {
+                "label": "Unity: Watch Arcade.Core",
+                "type": "process",
+                "command": "dotnet",
+                "args": ["watch", "build", "--no-hot-reload", "--", "-p:Configuration=Release", "-p:SyncUnity=true"],
+                "options": { "cwd": "${workspaceFolder:Arcade}/Core" },
+                "isBackground": true,
+                "problemMatcher": "$msCompile"
+            }
+        ]
+    }
+}
