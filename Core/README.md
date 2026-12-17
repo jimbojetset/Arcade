@@ -1,4 +1,4 @@
-# Arcade.Core · Milestone 1
+# Arcade.Core
 
 Arcade.Core builds Asteroids as a .NET Standard 2.1 library. It uses the same 6502, digital vector generator (DVG), board, input definitions and sound synthesis as the .NET 10 desktop executable.
 
@@ -23,7 +23,7 @@ The check verifies chip sizes and SHA-1 values, then runs two independent sessio
 
 ## Unity workspace
 
-Keep `Arcade` and `Arcade.Unity` side by side. Open [Arcade.code-workspace](../Arcade.code-workspace) in VS Code to work on both. Open the sibling `Arcade.Unity` folder in Unity Hub with the editor specified by its `ProjectSettings/ProjectVersion.txt` (initially Unity 6.7 LTS, 6000.7.1f1, Apple silicon). The project starts with the Universal 3D template's sample scene.
+Keep `Arcade` and `Arcade.Unity` side by side. Open [Arcade.code-workspace](../Arcade.code-workspace) in VS Code to work on both. Sync the library before opening `Arcade.Unity` with Unity 6.7 LTS (6000.7.1f1). Open `Assets/Scenes/Asteroids.unity` and press Play. The sibling project's README covers controls, build commands and desktop checks.
 
 In VS Code, choose **Terminal → Run Task**.
 
@@ -42,7 +42,9 @@ Ordinary builds and tests leave Unity alone. Sync copies only the DLL. Keep its 
 
 ## Running a session
 
-The host supplies verified ROM regions. Pass an `IReadOnlyDictionary<string, byte[]>` with the 6502 address space under `maincpu` and the 256-byte state PROM under `dvg:prom`. Place the four 2 KiB chips at their addresses in [Roms.cs](../Games/Asteroids/Roms.cs), including the vector ROM at $5000. The constructor checks region sizes and takes its own copies. File discovery, archive extraction and chip verification belong to the host.
+The desktop Unity host calls `AsteroidsSession.FromChips(readChip)`. The callback returns the bytes for each requested filename. The library validates lengths and SHA-1 values against [Roms.cs](../Games/Asteroids/Roms.cs) and maps each chip to its address. File discovery and archive extraction belong to the host.
+
+For already verified regions, the constructor takes an `IReadOnlyDictionary<string, byte[]>` with the 6502 address space under `maincpu` and the 256-byte state PROM under `dvg:prom`. It checks region sizes and takes its own copies.
 
 ```csharp
 using Arcade;
@@ -61,7 +63,7 @@ machine.CopyAudioTo(pcm);
 - **Clock.** Schedule one call per emulated frame at `machine.FrameRate` (61.5234375 Hz). Pause by stopping calls. Resume on the same instance without catching up paused time. Construct a fresh session for a cold boot. The session starts no threads and owns no native handles.
 - **Controls.** Pass held buttons each frame. Left and Right rotate, Fire shoots, Up or Fire2 applies thrust and Fire3 activates hyperspace. Start1 and Start2 operate the start switches. Call `InsertCoin()` once for a six-frame switch closure, or supply the raw Coin bit. Default DIP settings are $84. Use `SetDips` for overrides.
 - **Video.** Copy the 800 × 600 image into a reusable array of top-down 32-bit ARGB pixels. The first row is the top of the 4:3 display. A little-endian byte view is BGRA.
-- **Audio.** Copy 780 mono signed 16-bit samples after every step. The nominal rate is 48 kHz. Integer frame sizing preserves the original 47,988.28125 samples per second at board speed. A future continuous audio consumer should account for the difference.
+- **Audio.** Copy 780 mono signed 16-bit samples after every step. The nominal rate is 48 kHz. Integer frame sizing preserves the original 47,988.28125 samples per second at board speed. Unity resamples this stream to the mixer rate.
 - **Ownership.** Make all calls for one session on one thread. Only hand off a completed copy to another thread and wait for its return before reusing that buffer. Independent sessions can run concurrently.
 
 ## Desktop compatibility

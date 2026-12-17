@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 namespace Arcade.Asteroids;
 
 // The host owns the clock. Advance and copy on one thread, then hand off the copies.
@@ -5,6 +7,23 @@ public sealed class AsteroidsSession
 {
     private readonly IVectorGameBoard board;
     private int coinFrames;
+
+    public static AsteroidsSession FromChips(Func<string, byte[]> readChip)
+    {
+        var regions = new Dictionary<string, byte[]> { ["maincpu"] = new byte[0x8000], ["dvg:prom"] = new byte[256] };
+        using var sha1 = SHA1.Create();
+        foreach (var chip in AsteroidsBoard.Game.Chips)
+        {
+            byte[] bytes = readChip(chip.Name);
+            if (bytes.Length != chip.Length)
+                throw new InvalidDataException($"Wrong size for {chip.Name}. Expected {chip.Length} bytes.");
+            string hash = BitConverter.ToString(sha1.ComputeHash(bytes)).Replace("-", "");
+            if (!hash.Equals(chip.Sha1, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Checksum mismatch for {chip.Name}. Expected {AsteroidsBoard.Game.Revision}.");
+            bytes.CopyTo(regions[chip.Region], chip.Offset);
+        }
+        return new AsteroidsSession(regions);
+    }
 
     public AsteroidsSession(IReadOnlyDictionary<string, byte[]> regions)
     {

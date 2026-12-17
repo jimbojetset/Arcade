@@ -9,6 +9,8 @@ for (uint tick = 1; tick <= 0x7ff; tick++)
     Check(AtariDvg.SweepPulse(tick) == 0x800 >> BitOperations.TrailingZeroCount(tick), "DVG sweep pulse");
 CheckTiming();
 CheckDisplay();
+CheckBadChip(Array.Empty<byte>());
+CheckBadChip(new byte[0x800]);
 Console.WriteLine("Asteroids timing, input, DIP, watchdog, audio and vector checks passed.");
 
 if (args is [string folder])
@@ -20,6 +22,19 @@ static void Check(bool condition, string name)
 {
     if (!condition)
         throw new InvalidOperationException($"Asteroids check failed: {name}");
+}
+
+static void CheckBadChip(byte[] bytes)
+{
+    try
+    {
+        AsteroidsSession.FromChips(_ => bytes);
+    }
+    catch (InvalidDataException ex) when (ex.Message.Contains(AsteroidsBoard.Game.Chips[0].Name))
+    {
+        return;
+    }
+    throw new InvalidOperationException("Invalid Asteroids ROM accepted.");
 }
 
 static Dictionary<string, byte[]> TestRoms()
@@ -118,14 +133,8 @@ static void CheckDisplay()
 
 static void CheckReplay(string folder)
 {
-    var roms = new Dictionary<string, byte[]> { ["maincpu"] = new byte[0x8000], ["dvg:prom"] = new byte[256] };
-    foreach (var chip in AsteroidsBoard.Game.Chips)
-    {
-        byte[] bytes = File.ReadAllBytes(Path.Combine(folder, chip.Name));
-        Check(bytes.Length == chip.Length && Convert.ToHexString(SHA1.HashData(bytes))
-            .Equals(chip.Sha1, StringComparison.OrdinalIgnoreCase), chip.Name);
-        bytes.CopyTo(roms[chip.Region], chip.Offset);
-    }
+    var roms = AsteroidsBoard.Game.Chips.ToDictionary(chip => chip.Name,
+        chip => File.ReadAllBytes(Path.Combine(folder, chip.Name)));
 
     // Independent .NET 10 runs at d496c47 produced these hashes before extraction.
     Parallel.Invoke(
@@ -138,7 +147,7 @@ static void CheckReplay(string folder)
 
 static void Replay(Dictionary<string, byte[]> roms, bool play, string expectedVideo, string expectedAudio)
 {
-    var session = new AsteroidsSession(roms);
+    var session = AsteroidsSession.FromChips(name => roms[name]);
     var pixels = new uint[session.Width * session.Height];
     var samples = new short[session.SamplesPerFrame];
     using var video = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
