@@ -677,7 +677,13 @@ public sealed class Z80(IZ80Bus memory)
 
     private static int SignZero(byte value) => (value & Sign) | (value == 0 ? Zero : 0);
     private static int SignZeroXY(byte value) => SignZero(value) | (value & XY);
+#if NETSTANDARD2_1
+    // Fold the two nibbles before looking up even parity on Unity's runtime.
+    private static int Parity(int value) =>
+        ((0x9669 >> ((value ^ (value >> 4)) & 15)) & 1) * ParityOverflow;
+#else
     private static int Parity(int value) => (BitOperations.PopCount((byte)value) & 1) == 0 ? ParityOverflow : 0;
+#endif
 
     private byte IncDec(byte value, bool decrement)
     {

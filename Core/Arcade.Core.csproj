@@ -11,6 +11,7 @@
     <Compile Include="*.cs" />
     <Compile Include="../DipSwitch.cs;../HighScoreRam.cs" />
     <Compile Include="../CPU/6502/*.cs;../Hardware/AtariDvg.cs;../Games/Asteroids/*.cs" />
+    <Compile Include="../CPU/Z80/Z80.cs;../Games/SpaceInvaders/*.cs" />
     <InternalsVisibleTo Include="Arcade.Core.Checks" />
   </ItemGroup>
 

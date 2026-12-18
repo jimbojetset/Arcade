@@ -13,10 +13,37 @@ CheckBadChip(Array.Empty<byte>());
 CheckBadChip(new byte[0x800]);
 Console.WriteLine("Asteroids timing, input, DIP, watchdog, audio and vector checks passed.");
 
-if (args is [string folder])
-    CheckReplay(folder);
-else if (args.Length != 0)
-    throw new ArgumentException("Expected the optional path to the unpacked asteroid ROM folder.");
+if (args.Length > 2)
+    throw new ArgumentException("Expected unpacked asteroid and optionally invaders ROM folders.");
+if (args.Length >= 1) CheckReplay(args[0]);
+if (args.Length == 2) CheckInvaders(args[1]);
+
+static void CheckInvaders(string folder)
+{
+    var session = ArcadeSession.SpaceInvaders(name => File.ReadAllBytes(Path.Combine(folder, name)));
+    if (session.GameId != "invaders" || session.Width != 256 || session.Height != 224)
+        throw new InvalidOperationException("Expected native Space Invaders video before cabinet rotation.");
+    int samples = 0;
+    bool heardSound = false;
+    for (int frame = 0; frame < 650; frame++)
+    {
+        if (frame == 240) session.InsertCoin();
+        session.RunFrame(frame switch
+        {
+            >= 300 and < 306 => Controls.Start1,
+            >= 450 and < 500 => Controls.Right | Controls.Fire,
+            _ => Controls.None
+        });
+        samples += session.Audio.Length;
+        if (frame >= 450 && session.Audio.ContainsAnyExcept((short)0)) heardSound = true;
+    }
+    var pixels = new uint[session.Width * session.Height];
+    session.CopyPixelsTo(pixels);
+    // 650 frames of 262 lines at 128 CPU clocks per line make exactly 524000 samples.
+    if (!pixels.Any(pixel => pixel != 0) || !heardSound || samples != 524000 || session.AudioRate != 48000)
+        throw new InvalidOperationException($"Space Invaders replay failed. {samples} samples, sound={heardSound}.");
+    Console.WriteLine("Space Invaders video, gameplay audio and fractional sample timing passed.");
+}
 
 static void Check(bool condition, string name)
 {

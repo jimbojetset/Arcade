@@ -163,7 +163,7 @@ internal sealed partial class SpaceInvadersBoard : IGameBoard, IZ80Bus, IHighSco
 
     private void DrawScreen()
     {
-        Array.Clear(Pixels);
+        Array.Clear(Pixels, 0, Pixels.Length);
         for (int offset = 0; offset < 0x1c00; offset++)
         {
             int dots = ram[0x400 + offset];

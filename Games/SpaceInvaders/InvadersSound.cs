@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace Arcade.SpaceInvaders;
 
 internal sealed class InvadersSound
@@ -118,7 +116,7 @@ internal sealed class InvadersSound
             port5 = data;
             if ((rising & 0x0f) != 0)
             {
-                fleetStep = BitOperations.TrailingZeroCount((uint)(rising & 0x0f));
+                fleetStep = (rising & 1) != 0 ? 0 : (rising & 2) != 0 ? 1 : (rising & 4) != 0 ? 2 : 3;
                 fleetAge = 0;
                 fleetPhase = 0;
             }
@@ -139,7 +137,7 @@ internal sealed class InvadersSound
 
         double sweep = Triangle(AdvancePhase(ref ufoModulationPhase, 6.25));
         double frequency = 175 + 1_130 * sweep;
-        double phase = Math.Tau * AdvancePhase(ref ufoPhase, frequency);
+        double phase = (2 * Math.PI) * AdvancePhase(ref ufoPhase, frequency);
         double level = Math.Min(1, 0.20 + 1.35 * sweep);
         double envelope = ufoGain * ufoGain;
         return 0.94 * envelope * envelope * level * (Math.Sin(phase) - 0.055 * Math.Sin(3 * phase));
@@ -205,7 +203,7 @@ internal sealed class InvadersSound
 
         double mod = Triangle(AdvancePhase(ref invaderHitModulation, 112)) - 0.5;
         double frequency = 2_590 - 830 * Math.Max(0, invaderHitAge - 0.12) + 170 * mod + 270 * noise;
-        double phase = Math.Tau * AdvancePhase(ref invaderHitPhase, frequency);
+        double phase = (2 * Math.PI) * AdvancePhase(ref invaderHitPhase, frequency);
         double envelope = EdgeEnvelope(invaderHitAge, InvaderHitSeconds, 0.016, 0.18);
         invaderHitAge += SampleSeconds;
         return envelope * Math.Clamp(1.02 * Math.Sin(phase) + 0.15 * noise, -0.96, 0.96);
@@ -267,11 +265,11 @@ internal sealed class InvadersSound
     private static double EdgeEnvelope(double age, double duration, double attack, double release) =>
         Math.Min(1, Math.Min(age / attack, (duration - age) / release));
 
-    private static double FilterCharge(double cutoffHz) => 1 - Math.Exp(-Math.Tau * cutoffHz * SampleSeconds);
+    private static double FilterCharge(double cutoffHz) => 1 - Math.Exp(-(2 * Math.PI) * cutoffHz * SampleSeconds);
 
     private static double LimitMix(double sample)
     {
         double excess = Math.Abs(sample) - 0.85;
-        return excess > 0 ? Math.CopySign(0.85 + 0.15 * excess / (0.15 + excess), sample) : sample;
+        return excess > 0 ? Math.Sign(sample) * (0.85 + 0.15 * excess / (0.15 + excess)) : sample;
     }
 }
