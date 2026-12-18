@@ -14,6 +14,65 @@
         "version": "2.0.0",
         "tasks": [
             {
+                "label": "Galaxy XR: List devices",
+                "type": "process",
+                "command": "${workspaceFolder:Arcade.Unity}/galaxy.sh",
+                "args": ["devices"],
+                "problemMatcher": []
+            },
+            {
+                "label": "Galaxy XR: Pair over Wi-Fi",
+                "type": "process",
+                "command": "${workspaceFolder:Arcade.Unity}/galaxy.sh",
+                "args": ["pair"],
+                "presentation": { "focus": true },
+                "problemMatcher": []
+            },
+            {
+                "label": "Galaxy XR: Connect over Wi-Fi",
+                "type": "process",
+                "command": "${workspaceFolder:Arcade.Unity}/galaxy.sh",
+                "args": ["connect"],
+                "presentation": { "focus": true },
+                "problemMatcher": []
+            },
+            {
+                "label": "Galaxy XR: Build, deploy and launch",
+                "type": "process",
+                "command": "${workspaceFolder:Arcade.Unity}/galaxy.sh",
+                "args": ["run"],
+                "group": "build",
+                "problemMatcher": "$msCompile"
+            },
+            {
+                "label": "Galaxy XR: Deploy existing APK",
+                "type": "process",
+                "command": "${workspaceFolder:Arcade.Unity}/galaxy.sh",
+                "args": ["deploy"],
+                "problemMatcher": []
+            },
+            {
+                "label": "Galaxy XR: Test coin, start, fire and thrust",
+                "type": "process",
+                "command": "${workspaceFolder:Arcade.Unity}/galaxy.sh",
+                "args": ["play"],
+                "problemMatcher": []
+            },
+            {
+                "label": "Galaxy XR: Stream player log",
+                "type": "process",
+                "command": "${workspaceFolder:Arcade.Unity}/galaxy.sh",
+                "args": ["logs"],
+                "problemMatcher": []
+            },
+            {
+                "label": "Galaxy XR: Memory and thermal snapshot",
+                "type": "process",
+                "command": "${workspaceFolder:Arcade.Unity}/galaxy.sh",
+                "args": ["stats"],
+                "problemMatcher": []
+            },
+            {
                 "label": "Unity: Build and copy Arcade.Core",
                 "type": "process",
                 "command": "dotnet",
